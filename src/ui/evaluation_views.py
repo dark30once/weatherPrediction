@@ -2,6 +2,18 @@ import altair as alt
 import pandas as pd
 import streamlit as st
 
+def _classify_pagasa_rain(mm_hr: float) -> str:
+    """Classifies hourly rainfall (mm/hr) according to PAGASA intensity thresholds."""
+    if mm_hr <= 0.1:
+        return "Dry / Trace"
+    if mm_hr < 2.5:
+        return "Light Rain (0.1–2.5 mm/hr)"
+    if mm_hr < 7.5:
+        return "Moderate Rain (2.5–7.5 mm/hr)"
+    if mm_hr < 15.0:
+        return "Heavy Rain (7.5–15.0 mm/hr)"
+    return "Intense / Torrential (>15.0 mm/hr)"
+
 def render_accuracy_evaluation(loc_logs: pd.DataFrame) -> None:
     """Evaluates past forecasts against nearest actual observations (±45 min) for Temp and Rain."""
     st.subheader("🎯 Model Accuracy & Evaluation (Predicted vs. Actual)")
@@ -87,6 +99,7 @@ def render_accuracy_evaluation(loc_logs: pd.DataFrame) -> None:
             )
             .sort_values("obs_time")
         )
+        rain_grouped["Intensity Category"] = rain_grouped["observed_precip_mm"].apply(_classify_pagasa_rain)
         peak_rain_mm = float(rain_grouped["observed_precip_mm"].max())
 
         r1, r2, r3, r4 = st.columns(4)
@@ -100,7 +113,7 @@ def render_accuracy_evaluation(loc_logs: pd.DataFrame) -> None:
         )
 
         # Left Axis Layer 1: Binary Rain Event shading (100% when > 0.1 mm)
-        event_shading = base.mark_bar(color="#ff6b6b", opacity=0.18, width=16).encode(
+        event_shading = base.mark_bar(color="#94a3b8", opacity=0.14, width=16).encode(
             y=alt.Y("actual_rain_pct:Q", scale=alt.Scale(domain=[0, 100]), title="Rain Probability (%)")
         )
 
@@ -110,35 +123,56 @@ def render_accuracy_evaluation(loc_logs: pd.DataFrame) -> None:
             tooltip=[
                 alt.Tooltip("obs_time:T", title="Time"),
                 alt.Tooltip("avg_pred_rain:Q", title="Avg Predicted Rain (%)", format=".1f"),
-                alt.Tooltip("observed_precip_mm:Q", title="Observed Rain (mm/hr)", format=".2f")
+                alt.Tooltip("observed_precip_mm:Q", title="Observed Rain (mm/hr)", format=".2f"),
+                alt.Tooltip("Intensity Category:N", title="PAGASA Tier")
             ]
         )
 
-        # Right Axis Layer 3: Observed Rainfall Intensity (mm/hr) bars
-        max_axis_mm = max(2.0, round(peak_rain_mm * 1.25, 1))
-        intensity_bars = base.mark_bar(color="#f59e0b", opacity=0.85, width=8).encode(
-            y=alt.Y(
-                "observed_precip_mm:Q",
-                scale=alt.Scale(domain=[0, max_axis_mm]),
-                axis=alt.Axis(title="Observed Rainfall (mm/hr)", titleColor="#f59e0b", labelColor="#f59e0b")
-            ),
-            tooltip=[
-                alt.Tooltip("obs_time:T", title="Time"),
-                alt.Tooltip("observed_precip_mm:Q", title="Observed Rain (mm/hr)", format=".2f"),
-                alt.Tooltip("avg_pred_rain:Q", title="Avg Predicted Rain (%)", format=".1f")
-            ]
+        # Right Axis Layer 3: Explicit PAGASA Color-Coded Rainfall Intensity (mm/hr) bars
+        max_axis_mm = max(2.5, round(peak_rain_mm * 1.25, 1))
+        right_y = alt.Y(
+            "observed_precip_mm:Q",
+            scale=alt.Scale(domain=[0, max_axis_mm]),
+            axis=alt.Axis(title="Observed Rainfall (mm/hr)", titleColor="#3b82f6", labelColor="#3b82f6")
         )
+        bar_tooltips = [
+            alt.Tooltip("obs_time:T", title="Time"),
+            alt.Tooltip("observed_precip_mm:Q", title="Observed Rain (mm/hr)", format=".2f"),
+            alt.Tooltip("Intensity Category:N", title="PAGASA Tier"),
+            alt.Tooltip("avg_pred_rain:Q", title="Avg Predicted Rain (%)", format=".1f")
+        ]
+
+        light_bars = base.transform_filter(
+            (alt.datum.observed_precip_mm > 0.1) & (alt.datum.observed_precip_mm < 2.5)
+        ).mark_bar(color="#3b82f6", opacity=0.9, width=10).encode(y=right_y, tooltip=bar_tooltips)
+
+        moderate_bars = base.transform_filter(
+            (alt.datum.observed_precip_mm >= 2.5) & (alt.datum.observed_precip_mm < 7.5)
+        ).mark_bar(color="#eab308", opacity=0.9, width=10).encode(y=right_y, tooltip=bar_tooltips)
+
+        heavy_bars = base.transform_filter(
+            (alt.datum.observed_precip_mm >= 7.5) & (alt.datum.observed_precip_mm < 15.0)
+        ).mark_bar(color="#f97316", opacity=0.9, width=10).encode(y=right_y, tooltip=bar_tooltips)
+
+        intense_bars = base.transform_filter(
+            alt.datum.observed_precip_mm >= 15.0
+        ).mark_bar(color="#ef4444", opacity=0.9, width=10).encode(y=right_y, tooltip=bar_tooltips)
 
         left_layers = alt.layer(event_shading, prob_line)
+        right_layers = alt.layer(light_bars, moderate_bars, heavy_bars, intense_bars)
+
         rain_eval_chart = (
-            alt.layer(left_layers, intensity_bars)
+            alt.layer(left_layers, right_layers)
             .resolve_scale(y="independent")
             .properties(height=340)
             .interactive()
         )
         st.altair_chart(rain_eval_chart, width="stretch")
         st.caption(
-            "🔵 **Cyan Line (Left Axis):** Avg Predicted Rain Probability (%) | "
-            "🟠 **Amber Bars (Right Axis):** Observed Rainfall Intensity (`mm/hr`) | "
-            "🔴 **Coral Shading:** Binary Rain Event (`> 0.1 mm`)"
+            "📈 **Cyan Line (Left Axis):** Avg Predicted Rain Probability (%) | "
+            "📊 **Intensity Bars (Right Axis):** "
+            "🔵 **Light** (`0.1–2.5 mm/hr`) · "
+            "🟡 **Moderate** (`2.5–7.5 mm/hr`) · "
+            "🟠 **Heavy** (`7.5–15.0 mm/hr`) · "
+            "🔴 **Intense/Torrential** (`>15.0 mm/hr`)"
         )
