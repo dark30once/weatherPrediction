@@ -1,4 +1,4 @@
-# Multi-Model Tropical Weather Forecasting Engine (v1.2.0)
+# Multi-Model Tropical Weather Forecasting Engine (v1.2.1)
 
 A modular, multi-target machine learning pipeline built to provide high-resolution, short-term **Temperature** and **Chance of Rain** forecasts for tropical microclimates across the Negros Island Region (NIR).
 
@@ -9,9 +9,9 @@ By utilizing a **Direct Forecasting** strategy, the system trains 24 independent
 ## Core Features
 
 *   **Modular Read-Only Interactive Streamlit Dashboard (`app.py` + `src/ui/`):** Cleanly separated into focused UI modules (`sidebar.py`, `forecast_views.py`, `evaluation_views.py`) that display live current conditions (Open-Meteo, MET Norway, and PAGASA AWS ground rainfall) and render the latest 12-hour forecast batch from the 3-hour cloud cron without writing duplicate rows on page refresh.
-*   **Dual Predicted vs. Actual Accuracy Evaluation (`v1.2.0`):**
+*   **Dual Predicted vs. Actual Accuracy Evaluation (`v1.2.1`):**
     *   **🌡️ Temperature Accuracy:** Aggregates overlapping multi-horizon forecasts (`+1h` to `+12h`) per observed timestamp (`±45 min` nearest-hour matching via `merge_asof`) to compute real-world **Mean Absolute Error (`± MAE °C`)** and plot smooth Predicted vs. Actual temperature curves.
-    *   **🌧️ Rain Probability & Rainfall Intensity Evaluation:** Logs observed hourly precipitation (`actual_precip_mm` from Open-Meteo + PAGASA AWS) alongside every forecast batch and evaluates rain probability calibration using **Brier Score**, **Rain vs. Dry Hit Rate (%)**, **Peak Observed Rain (`mm/hr`)**, and a **dual-axis chart** pairing **Average Predicted Rain Probability (%)** (left axis) with **Observed Rainfall Intensity (`mm/hr`)** amber bars and binary rain-event shading (`> 0.1 mm`, right axis).
+    *   **🌧️ Rain Probability & PAGASA Intensity Evaluation:** Logs observed hourly precipitation (`actual_precip_mm` from Open-Meteo + PAGASA AWS) alongside every forecast batch and evaluates rain probability calibration using **Brier Score**, **Rain vs. Dry Hit Rate (%)**, **Peak Observed Rain (`mm/hr`)**, and a **dual-axis chart** pairing **Average Predicted Rain Probability (%)** (left axis) with **PAGASA Color-Coded Observed Rainfall Intensity (`mm/hr`)** bars (`🔵 Light 0.1–2.5`, `🟡 Moderate 2.5–7.5`, `🟠 Heavy 7.5–15.0`, `🔴 Intense/Torrential >15.0 mm/hr`) and binary rain-event shading (`> 0.1 mm`) on the right axis.
 *   **Dual-Timeline Predictions:** Simultaneously forecasts ambient temperature (°C) and calibrated precipitation probability (%) for the next 12 hours.
 *   **PAGASA AWS Ground-Truth Sensor Boost (`src/pagasa_aws.py`):** Scrapes live observations from PAGASA Automated Weather Stations across Negros and Central Visayas using Python's built-in `html.parser`, blending near-station humidity (`≤ 35 km`) and applying a decaying near-term rain boost (`+1h` to `+3h`) whenever active ground rainfall (`mm/hr > 0`) is detected.
 *   **Calibrated Rain Classifier & Physical Sanity Checks (`v1_real`):** Uses balanced `RandomForestClassifier` models (`min_samples_leaf=15`, `.predict_proba()`) paired with clear-sky physical caps (`cloud_cover < 20%` and `0.0 mm/hr` PAGASA rainfall) and atomic `.joblib` file recovery.
@@ -22,11 +22,32 @@ By utilizing a **Direct Forecasting** strategy, the system trains 24 independent
 
 ---
 
+## Release History
+
+### **v1.2.1** — PAGASA Rainfall Intensity Color Tiers
+*   Color-coded the secondary right-hand **Observed Rainfall (`mm/hr`)** bars using official PAGASA rainfall intensity thresholds (`🔵 Light 0.1–2.5 mm/hr`, `🟡 Moderate 2.5–7.5 mm/hr`, `🟠 Heavy 7.5–15.0 mm/hr`, `🔴 Intense/Torrential >15.0 mm/hr`) with per-tier tooltips and legend indicators.
+
+### **v1.2.0** — Modular UI Architecture, Smoothed Evaluation Curves & Dual-Axis Rainfall Intensity
+*   Refactored `app.py` into focused UI modules inside `src/ui/` (`sidebar.py`, `forecast_views.py`, `evaluation_views.py`).
+*   Aggregated overlapping multi-horizon forecasts (`+1h` to `+12h`) per observed timestamp (`obs_time`) to eliminate vertical zig-zags in Predicted vs. Actual charts.
+*   Added a secondary right-hand axis displaying observed rainfall intensity (`mm/hr`) and peak rainfall metrics alongside Predicted Rain Probability (%).
+
+### **v1.1** — Observed Precipitation Logging & Rain Probability Accuracy Evaluation
+*   Added 8th schema column `actual_precip_mm` (`src/telemetry.py`, `main.py`, `src/sheets_db.py`) with automatic Google Sheet header migration and schema-safe CSV reading (`_read_local_csv()`).
+*   Implemented duplicate-batch guards for both local CSVs and Google Sheets.
+*   Added **Rain Probability Accuracy** evaluation tab computing **Brier Score**, **Rain vs. Dry Hit Rate (%)**, and **Predicted Rain Probability (%) vs. Observed Rain Event (`0%` / `100%`)**.
+
+### **v1.0** — Production Read-Only Cloud Dashboard & 58-Town Automated Pipeline
+*   Launched read-only Streamlit Community Cloud viewer (`app.py`) reading the latest 12-hour forecast batch without creating duplicate rows on refresh.
+*   Automated 3-hour full-region logging across all 58 NIR municipalities via `cron-job.org` + GitHub Actions (`actions/cache@v5`), calibrated `v1_real` Random Forest models, PAGASA AWS ground-truth sensor fusion (`src/pagasa_aws.py`), and `±45 min` nearest-hour Temperature MAE evaluation.
+
+---
+
 ## Production-Grade Machine Learning Architecture
 
 1. **Real 90-Day Atmospheric Data, Multi-Source Telemetry & PAGASA Ground Truth:** Ingests real 90-day historical hourly weather from Open-Meteo and pulls live station telemetry + observed precipitation (`actual_precip_mm`) from Open-Meteo, MET Norway (`api.met.no`), and PAGASA Automated Weather Stations (`src/pagasa_aws.py`) locked to `Asia/Manila` time across all 58 towns in Negros Oriental, Negros Occidental, and Siquijor.
 2. **Direct Multi-Horizon Calibrated ML Architecture (`v1_real`):** Runs 24 independent look-ahead models per town (`12` `RandomForestRegressor` temperature models and `12` balanced `RandomForestClassifier` rain probability models) using real historical lag features (`temp_lag_1`, `humidity_lag_1`, `pressure_diff`), clear-sky physical sanity checks, and atomic `.joblib` persistence.
-3. **Modular Read-Only Cloud Dashboard & Dual-Axis Evaluation (`v1.2.0`):** Features a Streamlit Community Cloud web UI (`app.py` + `src/ui/`) synced to `DEFAULT_LOCATION` that displays live current conditions, renders the latest scheduled 12-hour forecast batch from Google Sheets without creating duplicate rows on page refresh, and evaluates both **Temperature MAE (`± °C`)** and **Rain Probability Calibration & Intensity (`Brier Score`, `Hit Rate %`, and `mm/hr` bars)** using nearest-timestamp matching (`±45 min`).
+3. **Modular Read-Only Cloud Dashboard & Dual-Axis Evaluation (`v1.2.1`):** Features a Streamlit Community Cloud web UI (`app.py` + `src/ui/`) synced to `DEFAULT_LOCATION` that displays live current conditions, renders the latest scheduled 12-hour forecast batch from Google Sheets without creating duplicate rows on page refresh, and evaluates both **Temperature MAE (`± °C`)** and **Rain Probability Calibration & PAGASA Intensity (`Brier Score`, `Hit Rate %`, and color-coded `mm/hr` bars)** using nearest-timestamp matching (`±45 min`).
 4. **Deduplicated Per-Town Cloud Persistence & Full-Region Webhook Automation:** Structured into a clean `src/` Python package with single-city and `--all` batch CLI modes (`main.py`), isolated per-municipality Google Sheet tabs and CSV files (`src/sheets_db.py`), and scheduled 3-hour cloud logging via GitHub Actions + `cron-job.org`.
 
 ---
@@ -43,11 +64,11 @@ weatherPrediction/
 ├── outputs/                     # Contains per-town local CSV backup logs
 │   └── history_<town>.csv       # Isolated local forecast log files per municipality
 ├── src/
-│   ├── ui/                      # Modular Streamlit UI components (v1.2.0)
+│   ├── ui/                      # Modular Streamlit UI components (v1.2.x)
 │   │   ├── __init__.py          # Makes src.ui a structural Python package
 │   │   ├── sidebar.py           # Municipality selector, coordinates, and status banner
 │   │   ├── forecast_views.py    # Live conditions metrics & 12-hour Temperature/Rain timeline tabs
-│   │   └── evaluation_views.py  # ±45 min nearest-hour evaluation & dual-axis rainfall intensity chart
+│   │   └── evaluation_views.py  # ±45 min nearest-hour evaluation & PAGASA color-coded intensity chart
 │   ├── __init__.py              # Makes src a structural Python package
 │   ├── config.py                # Feature matrices, MODEL_VERSION ("v1_real"), and path setups
 │   ├── data_engine.py           # 90-day real atmospheric data ingestion & caching
@@ -62,7 +83,7 @@ weatherPrediction/
 ├── .gitignore                   # Excludes virtual environments, secrets, and cached binaries
 ├── LICENSE                      # MIT License
 ├── requirements.txt             # Declares fixed library dependencies
-└── README.md                    # Technical system documentation
+└── README.md                    # Technical system documentation & release history
 ```
 
 ---
