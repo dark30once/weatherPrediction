@@ -11,10 +11,20 @@ HEADERS = [
     "current_temp", "target_time", "predicted_temp", "predicted_rain_prob",
     "actual_precip_mm"
 ]
+RETRAIN_TAB_NAME = "RETRAIN_LOGS"
+RETRAIN_HEADERS = [
+    "retrain_timestamp", "model_version", "location",
+    "window_start", "window_end", "sample_count",
+    "rain_pos_rate", "val_temp_mae", "val_rain_brier",
+    "feature_importances"
+]
+RETRAIN_LOCAL_CSV = os.path.join("outputs", "retrain_history.csv")
+
 SCOPES = [
     "".join(["https://", "www.", "googleapis.com", "/auth/spreadsheets"]),
     "".join(["https://", "www.", "googleapis.com", "/auth/drive"])
 ]
+
 
 def _read_local_csv(path: str) -> pd.DataFrame:
     """Safely reads local CSVs even when legacy 7-column rows and new 8-column rows coexist."""
@@ -41,6 +51,7 @@ def _read_local_csv(path: str) -> pd.DataFrame:
     for num_col in ["current_temp", "predicted_temp", "predicted_rain_prob", "actual_precip_mm"]:
         df[num_col] = pd.to_numeric(df[num_col], errors="coerce").fillna(0.0)
     return df
+
 
 def _get_spreadsheet():
     creds_dict = None
@@ -69,6 +80,7 @@ def _get_spreadsheet():
     client = gspread.authorize(creds)
     return client.open(SHEET_NAME), "OK"
 
+
 def _get_or_create_tab(spreadsheet, tab_name: str):
     """Opens the town's worksheet tab, creating or upgrading headers to 8 columns if needed."""
     try:
@@ -81,6 +93,17 @@ def _get_or_create_tab(spreadsheet, tab_name: str):
         ws = spreadsheet.add_worksheet(title=tab_name, rows=1000, cols=len(HEADERS))
         ws.append_row(HEADERS, value_input_option="USER_ENTERED")
         return ws
+
+
+def _get_or_create_retrain_tab(spreadsheet):
+    """Opens or creates the RETRAIN_LOGS worksheet tab for weekly model retrain metrics."""
+    try:
+        return spreadsheet.worksheet(RETRAIN_TAB_NAME)
+    except gspread.WorksheetNotFound:
+        ws = spreadsheet.add_worksheet(title=RETRAIN_TAB_NAME, rows=2000, cols=len(RETRAIN_HEADERS))
+        ws.append_row(RETRAIN_HEADERS, value_input_option="USER_ENTERED")
+        return ws
+
 
 def append_forecast_records(records: list[dict], location: str) -> str:
     if not records:
@@ -95,6 +118,7 @@ def append_forecast_records(records: list[dict], location: str) -> str:
         new_df["actual_precip_mm"] = 0.0
 
     # 1. Deduplicated & Schema-Normalized Local CSV Storage
+    os.makedirs(os.path.dirname(local_csv_path), exist_ok=True)
     if os.path.exists(local_csv_path):
         existing_df = _read_local_csv(local_csv_path)
         combined_df = pd.concat([existing_df, new_df[HEADERS]], ignore_index=True)
@@ -120,6 +144,7 @@ def append_forecast_records(records: list[dict], location: str) -> str:
         return f"Synced to Google Sheets tab [{tab_name}]!"
     except Exception as e:
         return f"Google Sheets Error: {type(e).__name__} - {e}"
+
 
 def load_forecast_history(location: str) -> pd.DataFrame:
     loc_clean = location.lower().replace(" ", "_")
@@ -148,5 +173,59 @@ def load_forecast_history(location: str) -> pd.DataFrame:
 
         if {"execution_time", "target_time"}.issubset(df.columns):
             df = df.drop_duplicates(subset=["execution_time", "target_time"], keep="last").reset_index(drop=True)
+
+    return df
+
+
+def append_retrain_record(record: dict) -> str:
+    """Persists a single town's weekly retrain summary to Google Sheets (RETRAIN_LOGS) and local CSV."""
+    row_values = [str(record.get(col, "")) for col in RETRAIN_HEADERS]
+
+    # 1. Local CSV fallback / cache
+    os.makedirs(os.path.dirname(RETRAIN_LOCAL_CSV), exist_ok=True)
+    file_exists = os.path.exists(RETRAIN_LOCAL_CSV)
+    with open(RETRAIN_LOCAL_CSV, "a", newline="", encoding="utf-8") as f:
+        writer = csv.writer(f)
+        if not file_exists:
+            writer.writerow(RETRAIN_HEADERS)
+        writer.writerow(row_values)
+
+    # 2. Google Sheets sync
+    try:
+        sh, msg = _get_spreadsheet()
+        if sh is None:
+            return f"Saved locally only ({msg})"
+        ws = _get_or_create_retrain_tab(sh)
+        ws.append_row(row_values, value_input_option="USER_ENTERED")
+        return f"Synced retrain log to [{RETRAIN_TAB_NAME}]!"
+    except Exception as e:
+        return f"Google Sheets Retrain Log Error: {type(e).__name__} - {e}"
+
+
+def load_retrain_history(location: str | None = None) -> pd.DataFrame:
+    """Loads weekly retrain metadata from Google Sheets (with local CSV fallback)."""
+    df = pd.DataFrame()
+    try:
+        sh, _ = _get_spreadsheet()
+        if sh is not None:
+            ws = sh.worksheet(RETRAIN_TAB_NAME)
+            records = ws.get_all_records()
+            if records:
+                df = pd.DataFrame(records)
+    except Exception:
+        pass
+
+    if df.empty and os.path.exists(RETRAIN_LOCAL_CSV):
+        df = pd.read_csv(RETRAIN_LOCAL_CSV)
+
+    if df.empty:
+        return pd.DataFrame(columns=RETRAIN_HEADERS)
+
+    for num_col in ["sample_count", "rain_pos_rate", "val_temp_mae", "val_rain_brier"]:
+        if num_col in df.columns:
+            df[num_col] = pd.to_numeric(df[num_col], errors="coerce").fillna(0.0)
+
+    if location and "location" in df.columns:
+        df = df[df["location"].astype(str).str.upper() == location.upper()].copy()
 
     return df
