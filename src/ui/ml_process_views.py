@@ -47,6 +47,19 @@ def render_ml_process_page(target_location: str, selected_title: str) -> None:
     """Renders the town-specific ML pipeline architecture, weekly retrain runs, and feature weights."""
     st.title(f"🧠 Machine Learning Pipeline: {selected_title}")
     st.markdown(
+        """
+        <style>
+        [data-testid="stMetricValue"] {
+            font-size: 1.35rem;
+            white-space: normal;
+            word-break: break-word;
+        }
+        </style>
+        """,
+        unsafe_allow_html=True,
+    )
+    
+    st.markdown(
         f"Town-level inspection of the **24-model multi-horizon ensemble**, weekly 90-day rolling retraining, "
         f"and atmospheric feature weights for **{selected_title}**."
     )
@@ -84,7 +97,7 @@ def render_ml_process_page(target_location: str, selected_title: str) -> None:
             f"⏳ **Baseline Model Active (`{MODEL_VERSION}`):** No weekly `--retrain` log recorded yet for **{selected_title}**. "
             "Once the `v2.0` Sunday retrain workflow executes, weekly rolling-window runs will appear here automatically."
         )
-        c1, c2, c3, c4 = st.columns(4)
+        c1, c2, c3, c4 = st.columns([0.55, 1.25, 0.95, 1.15])
         c1.metric("Active Model Version", MODEL_VERSION)
         c2.metric("Trained Models / Town", "24 (12 Temp + 12 Rain)")
         c3.metric("Training Split", "85% Train / 15% Val")
