@@ -2,6 +2,12 @@ import altair as alt
 import pandas as pd
 import streamlit as st
 
+def _deg_to_compass(deg: float) -> str:
+    """Converts meteorological wind direction in degrees (0-360) to 8-point compass direction."""
+    dirs = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]
+    idx = int((float(deg) + 22.5) // 45) % 8
+    return dirs[idx]
+
 def render_current_conditions(selected_title: str, live_data: dict) -> None:
     """Renders the live telemetry status banner and 5 metric cards."""
     st.subheader(f"📊 Current Conditions: {selected_title}")
@@ -11,11 +17,14 @@ def render_current_conditions(selected_title: str, live_data: dict) -> None:
     else:
         st.warning(f"⚠️ **Telemetry Status:** {source_label} (Live connection unreachable)")
 
-    col1, col2, col3, col4, col5 = st.columns(5)
+    wind_deg = float(live_data.get("wind_deg", 45.0))
+    wind_dir = _deg_to_compass(wind_deg)
+    
+    col1, col2, col3, col4, col5 = st.columns([1.09, 1.09, 1.09, 1.45, 0.9])
     col1.metric("Temperature", f"{round(live_data['temp'], 1)} °C")
     col2.metric("Humidity", f"{round(live_data['humidity'], 0)} %")
     col3.metric("Cloud Cover", f"{round(live_data['cloud_cover'], 0)} %")
-    col4.metric("Wind Speed", f"{round(live_data['wind'], 1)} km/h")
+    col4.metric("Wind Speed", f"{round(live_data['wind'], 1)} km/h ({round(wind_deg)}° {wind_dir})")
     col5.metric("Observed Time", live_data["time"].strftime("%I:%M %p"))
 
 def render_forecast_timeline(loc_logs: pd.DataFrame) -> None:
