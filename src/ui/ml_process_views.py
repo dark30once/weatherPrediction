@@ -167,12 +167,12 @@ def render_ml_process_page(target_location: str, selected_title: str) -> None:
     if imp_df is not None and not imp_df.empty:
         melted = imp_df.melt(id_vars=["Feature"], var_name="Horizon Model", value_name="Importance")
         imp_chart = alt.Chart(melted).mark_bar().encode(
-            x=alt.X("Importance:Q", title="Relative Split Importance"),
+            x=alt.X("Importance:Q", title="Relative Split Importance", stack=None),
             y=alt.Y("Feature:N", sort="-x", title="Atmospheric Physics Feature"),
+            yOffset="Horizon Model:N",
             color=alt.Color("Horizon Model:N", scale=alt.Scale(range=["#ff4b4b", "#2b5c8f", "#10b981"])),
-            xOffset="Horizon Model:N",
             tooltip=["Feature", "Horizon Model", alt.Tooltip("Importance:Q", format=".3f")]
-        ).properties(height=360)
+        ).properties(height=460)
         st.altair_chart(imp_chart, width="stretch")
     else:
         st.caption("Feature importance chart will populate automatically once `.joblib` artifacts or `retrain_logs` are available.")
