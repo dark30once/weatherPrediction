@@ -35,7 +35,7 @@ def fetch_live_telemetry(target_loc: str) -> dict:
         params = {
             "latitude": lat,
             "longitude": lon,
-            "hourly": "temperature_2m,relative_humidity_2m,surface_pressure,cloud_cover,wind_speed_10m,precipitation",
+            "hourly": "temperature_2m,relative_humidity_2m,surface_pressure,cloud_cover,wind_speed_10m,wind_direction_10m,precipitation",  # <-- CHANGED
             "past_hours": 3,
             "forecast_hours": 1,
             "timezone": "Asia/Manila"
@@ -50,6 +50,7 @@ def fetch_live_telemetry(target_loc: str) -> dict:
             "pressure": float(hourly["surface_pressure"][-2]),
             "cloud_cover": float(hourly["cloud_cover"][-2]),
             "wind": float(hourly["wind_speed_10m"][-2]),
+            "wind_deg": float(hourly.get("wind_direction_10m", [45.0, 45.0])[-2] or 45.0),  # <-- CHANGED
             "precip": float(hourly.get("precipitation", [0.0, 0.0])[-2] or 0.0),
             "temp_lag_1": float(hourly["temperature_2m"][-3]),
             "humidity_lag_1": float(hourly["relative_humidity_2m"][-3]),
@@ -88,6 +89,7 @@ def fetch_live_telemetry(target_loc: str) -> dict:
             "pressure": pressure,
             "cloud_cover": cloud_cover,
             "wind": wind,
+            "wind_deg": float(curr.get("wind_from_direction", 45.0)),  # <-- CHANGED
             "precip": precip_1h,
             "temp_lag_1": round(temp - 0.2, 1),
             "humidity_lag_1": humidity,
@@ -116,6 +118,7 @@ def fetch_live_telemetry(target_loc: str) -> dict:
         "pressure": 1010.0,
         "cloud_cover": est_clouds,
         "wind": 11.0,
+        "wind_deg": 45.0,  # <-- CHANGED
         "precip": 0.0,
         "temp_lag_1": est_temp_lag,
         "humidity_lag_1": round(est_humidity + 1.0, 1),

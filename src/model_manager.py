@@ -42,7 +42,7 @@ def manage_models(training_df: pd.DataFrame, max_hours: int, location: str, forc
         split_df = clean_df.iloc[:split_idx]
         val_df = clean_df.iloc[split_idx:]
 
-        # --- Temperature Regressor (with corrupt-file auto-recovery) ---
+        # --- Temperature Regressor ---
         model_t = None
         if os.path.exists(file_temp) and not force_retrain:
             try:
@@ -56,7 +56,7 @@ def manage_models(training_df: pd.DataFrame, max_hours: int, location: str, forc
             _atomic_dump(model_t, file_temp)
         temp_registry[horizon] = model_t
 
-        # --- Rain Classifier (with corrupt-file auto-recovery) ---
+        # --- Regularized Rain Classifier (trained on 100% of split_df) ---
         model_r = None
         if os.path.exists(file_rain) and not force_retrain:
             try:
@@ -67,10 +67,10 @@ def manage_models(training_df: pd.DataFrame, max_hours: int, location: str, forc
         if model_r is None:
             model_r = RandomForestClassifier(
                 random_state=0,
-                n_estimators=120,
-                max_depth=8,
-                min_samples_leaf=15,
-                class_weight="balanced"
+                n_estimators=150,
+                max_depth=5,
+                min_samples_leaf=30,
+                max_features="sqrt",
             )
             model_r.fit(split_df[FEATURES], split_df[f"target_rain_h{horizon}"])
             _atomic_dump(model_r, file_rain)
@@ -157,7 +157,6 @@ def predict_rain_probability(model, features_row: pd.DataFrame, horizon: int = 1
         precip = float(pagasa_aws["precip_mm"])
         dist_factor = max(0.5, 1.0 - (pagasa_aws.get("distance_km", 0.0) / 150.0))
         decay = {1: 1.0, 2: 0.7, 3: 0.4}.get(horizon, 0.0)
-        # Floor starts at 75% for light rain (0.1+ mm/hr) and scales up to 95% for heavy rain
         ground_floor = min(95.0, (72.0 + precip * 8.0) * dist_factor * decay)
         raw_prob = max(raw_prob, ground_floor)
 

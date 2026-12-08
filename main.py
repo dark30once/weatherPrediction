@@ -10,24 +10,73 @@ from src.model_manager import manage_models, predict_rain_probability
 from src.telemetry import fetch_live_telemetry
 from src.sheets_db import append_forecast_records
 
+def _build_live_features(live_data: dict, historical_df: pd.DataFrame) -> pd.DataFrame:
+    """Builds a 1-row feature DataFrame matching all v2.1 training features."""
+    # Dew point spread via Magnus formula
+    a, b = 17.625, 243.04
+    rh = float(np.clip(live_data["humidity"], 1.0, 100.0))
+    t = float(live_data["temp"])
+    alpha = np.log(rh / 100.0) + (a * t) / (b + t)
+    dew_point = (b * alpha) / (a - alpha)
+    dew_point_spread = round(t - dew_point, 3)
+
+    # 3h and 24h pressure deltas using historical_df lookback
+    curr_p = float(live_data["pressure"])
+    p_3h = float(historical_df["pressure"].iloc[-3]) if len(historical_df) >= 3 else (curr_p - float(live_data["pressure_diff"]))
+    p_24h = float(historical_df["pressure"].iloc[-24]) if len(historical_df) >= 24 else (curr_p - float(live_data["pressure_diff"]))
+
+    # Rolling 3h precipitation (current live precip + prior 2 historical hours)
+    curr_precip = float(live_data.get("precip", 0.0))
+    prev_2h_precip = float(historical_df["precip"].iloc[-2:].sum()) if len(historical_df) >= 2 else 0.0
+    precip_rolling_3h = round(curr_precip + prev_2h_precip, 3)
+
+    # Wind u/v vector components
+    wind_spd = float(live_data["wind"])
+    wind_rad = np.deg2rad(float(live_data.get("wind_deg", 45.0)))
+    wind_u = round(-wind_spd * np.sin(wind_rad), 3)
+    wind_v = round(-wind_spd * np.cos(wind_rad), 3)
+
+    row = {
+        "temp": live_data["temp"],
+        "humidity": live_data["humidity"],
+        "pressure": live_data["pressure"],
+        "cloud_cover": live_data["cloud_cover"],
+        "wind": live_data["wind"],
+        "precip": curr_precip,
+        "precip_rolling_3h": precip_rolling_3h,
+        "wind_u": wind_u,
+        "wind_v": wind_v,
+        "temp_lag_1": live_data["temp_lag_1"],
+        "humidity_lag_1": live_data["humidity_lag_1"],
+        "pressure_diff": live_data["pressure_diff"],
+        "dew_point_spread": dew_point_spread,
+        "pressure_delta_3h": round(curr_p - p_3h, 3),
+        "pressure_delta_24h": round(curr_p - p_24h, 3),
+        "hour": live_data["time"].hour,
+        "month": live_data["time"].month,
+    }
+    return pd.DataFrame([row])[FEATURES]
+
 def run_for_location(location: str, quiet: bool = False, force_retrain: bool = False) -> str:
     """Trains/loads models, generates 12-hour forecast, and saves to that town's dedicated log."""
     historical_df = generate_synthetic_data(location, force_refresh=force_retrain)
     temp_models, rain_models = manage_models(historical_df, FORECAST_HORIZON, location, force_retrain=force_retrain)
     live_data = fetch_live_telemetry(location)
 
-    live_features_row = pd.DataFrame([{
-        "temp": live_data["temp"],
-        "humidity": live_data["humidity"],
-        "pressure": live_data["pressure"],
-        "cloud_cover": live_data["cloud_cover"],
-        "wind": live_data["wind"],
-        "temp_lag_1": live_data["temp_lag_1"],
-        "humidity_lag_1": live_data["humidity_lag_1"],
-        "pressure_diff": live_data["pressure_diff"],
-        "hour": live_data["time"].hour,
-        "month": live_data["time"].month
-    }])[FEATURES]
+    live_features_row = _build_live_features(live_data, historical_df)
+    
+    # live_features_row = pd.DataFrame([{
+    #     "temp": live_data["temp"],
+    #     "humidity": live_data["humidity"],
+    #     "pressure": live_data["pressure"],
+    #     "cloud_cover": live_data["cloud_cover"],
+    #     "wind": live_data["wind"],
+    #     "temp_lag_1": live_data["temp_lag_1"],
+    #     "humidity_lag_1": live_data["humidity_lag_1"],
+    #     "pressure_diff": live_data["pressure_diff"],
+    #     "hour": live_data["time"].hour,
+    #     "month": live_data["time"].month
+    # }])[FEATURES]
 
     source_label = live_data.get("source", "Unknown")
     actual_precip = round(float(live_data.get("precip", 0.0)), 2)
