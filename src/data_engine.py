@@ -6,12 +6,14 @@ import requests
 from src.config import LOCATION_REGISTRY, FEATURES
 
 def _ensure_features(df: pd.DataFrame) -> pd.DataFrame:
-    """Guarantees all 10 required model features exist on both new and legacy cached CSVs."""
+    """Guarantees all required model features exist on both new and legacy cached CSVs."""
     df = df.copy()
     time_col = "time" if "time" in df.columns else ("timestamp" if "timestamp" in df.columns else None)
 
     if time_col is not None:
-        dt_series = pd.to_datetime(df[time_col])
+        df[time_col] = pd.to_datetime(df[time_col])
+        df = df.sort_values(time_col).reset_index(drop=True)
+        dt_series = df[time_col]
         if "hour" not in df.columns:
             df["hour"] = dt_series.dt.hour
         if "month" not in df.columns:
@@ -28,6 +30,31 @@ def _ensure_features(df: pd.DataFrame) -> pd.DataFrame:
         df["humidity_lag_1"] = df["humidity"].shift(1)
     if "pressure_diff" not in df.columns:
         df["pressure_diff"] = df["pressure"] - df["pressure"].shift(1)
+
+    # --- Step 1 (v2.1): Dew point spread & multi-hour pressure deltas ---
+    if "dew_point_spread" not in df.columns:
+        a, b = 17.625, 243.04
+        rh = np.clip(df["humidity"].to_numpy(dtype=float), 1.0, 100.0)
+        t = df["temp"].to_numpy(dtype=float)
+        alpha = np.log(rh / 100.0) + (a * t) / (b + t)
+        dew_point = (b * alpha) / (a - alpha)
+        df["dew_point_spread"] = np.round(t - dew_point, 3)
+
+    if "pressure_delta_3h" not in df.columns:
+        df["pressure_delta_3h"] = df["pressure"] - df["pressure"].shift(3)
+    if "pressure_delta_24h" not in df.columns:
+        df["pressure_delta_24h"] = df["pressure"] - df["pressure"].shift(24)
+
+    # --- Step 2 (v2.1): Precipitation persistence & wind vectors ---
+    if "precip_rolling_3h" not in df.columns:
+        df["precip_rolling_3h"] = df["precip"].rolling(3, min_periods=1).sum()
+
+    if "wind_u" not in df.columns or "wind_v" not in df.columns:
+        wind_deg = df["wind_deg"].to_numpy(dtype=float) if "wind_deg" in df.columns else np.full(len(df), 45.0)
+        wind_rad = np.deg2rad(wind_deg)
+        wind_spd = df["wind"].to_numpy(dtype=float)
+        df["wind_u"] = np.round(-wind_spd * np.sin(wind_rad), 3)
+        df["wind_v"] = np.round(-wind_spd * np.cos(wind_rad), 3)
 
     return df.dropna(subset=FEATURES + ["precip"]).reset_index(drop=True)
 
@@ -46,12 +73,12 @@ def generate_synthetic_data(location: str, force_refresh: bool = False) -> pd.Da
     params = {
         "latitude": lat,
         "longitude": lon,
-        "hourly": "temperature_2m,relative_humidity_2m,surface_pressure,cloud_cover,wind_speed_10m,precipitation",
+        "hourly": "temperature_2m,relative_humidity_2m,surface_pressure,cloud_cover,wind_speed_10m,wind_direction_10m,precipitation",
         "past_days": 90,
         "forecast_days": 1,
         "timezone": "Asia/Manila"
     }
-    
+
     try:
         resp = requests.get(url, params=params, headers={"User-Agent": "Mozilla/5.0"}, timeout=25)
         resp.raise_for_status()
@@ -64,9 +91,10 @@ def generate_synthetic_data(location: str, force_refresh: bool = False) -> pd.Da
             "pressure": hourly["surface_pressure"],
             "cloud_cover": hourly["cloud_cover"],
             "wind": hourly["wind_speed_10m"],
+            "wind_deg": hourly["wind_direction_10m"],
             "precip": hourly["precipitation"]
         }).dropna()
-        
+
         # Trim future forecast hours so training data contains strictly observed past hours
         now_str = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
         df = df[df["time"] <= now_str].copy()

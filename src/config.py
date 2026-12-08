@@ -11,11 +11,20 @@ with open(JSON_PATH, "r") as f:
 
 DEFAULT_LOCATION = "sibulan"
 FORECAST_HORIZON = 12
-MODEL_VERSION = "v2.0"
+MODEL_VERSION = "v2.1"
+
+# FEATURES = [
+#     "temp", "humidity", "pressure", "cloud_cover", "wind",
+#     "precip", "precip_rolling_3h",
+#     "wind_u", "wind_v",
+#     "temp_lag_1", "humidity_lag_1", "pressure_diff",
+#     "dew_point_spread", "pressure_delta_3h", "pressure_delta_24h",
+#     "hour", "month"
+# ]
 
 FEATURES = [
     "temp", "humidity", "pressure", "cloud_cover", "wind",
-    "temp_lag_1", "humidity_lag_1", "pressure_diff",
+    "dew_point_spread", "pressure_delta_3h", "pressure_delta_24h",
     "hour", "month"
 ]
 
