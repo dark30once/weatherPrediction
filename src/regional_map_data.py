@@ -173,3 +173,67 @@ def fetch_par_disturbances() -> list[dict]:
         pass
 
     return disturbances
+
+
+@st.cache_data(ttl=86400, show_spinner=False)
+def fetch_nir_mask_polygons() -> list[list[list[float]]]:
+    """Builds a world-covering polygon with Negros Island & Siquijor punched out as holes."""
+    import json
+    import os
+
+    cache_file = os.path.join("data", "nir_island_mask.json")
+    if os.path.exists(cache_file):
+        try:
+            with open(cache_file, "r", encoding="utf-8") as f:
+                return json.load(f)
+        except Exception:
+            pass
+
+    # World outer ring (counter-clockwise)
+    world_ring = [
+        [110.0, 0.0],
+        [140.0, 0.0],
+        [140.0, 25.0],
+        [110.0, 25.0],
+        [110.0, 0.0],
+    ]
+    holes = []
+
+    try:
+        # geoBoundaries Philippines ADM2 (Provinces) simplified GeoJSON
+        meta_url = "".join(["https://", "www.geoboundaries.org", "/api/current/gbOpen/PHL/ADM2/"])
+        meta_resp = requests.get(meta_url, timeout=10)
+        if meta_resp.status_code == 200:
+            gj_url = meta_resp.json().get("simplifiedGeometryGeoJSON")
+            if gj_url:
+                gj = requests.get(gj_url, timeout=15).json()
+                target_provs = {"negros occidental", "negros oriental", "siquijor"}
+                for feat in gj.get("features", []):
+                    props = feat.get("properties", {})
+                    shape_name = str(props.get("shapeName", "")).strip().lower()
+                    if shape_name in target_provs:
+                        geom = feat.get("geometry", {})
+                        gtype = geom.get("type")
+                        coords = geom.get("coordinates", [])
+                        if gtype == "Polygon":
+                            holes.append(coords[0])
+                        elif gtype == "MultiPolygon":
+                            for poly in coords:
+                                # Keep main island & major islets (> 8 vertices)
+                                if len(poly[0]) >= 8:
+                                    holes.append(poly[0])
+    except Exception:
+        pass
+
+    if not holes:
+        return []
+
+    mask_poly = [world_ring] + holes
+    try:
+        os.makedirs("data", exist_ok=True)
+        with open(cache_file, "w", encoding="utf-8") as f:
+            json.dump(mask_poly, f)
+    except Exception:
+        pass
+
+    return mask_poly

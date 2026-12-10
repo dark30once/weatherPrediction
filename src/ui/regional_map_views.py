@@ -1,22 +1,57 @@
 import pandas as pd
 import pydeck as pdk
 import streamlit as st
-from src.regional_map_data import PAR_POLYGON, fetch_nir_wind_field, fetch_par_disturbances
+from src.regional_map_data import (
+    PAR_POLYGON,
+    fetch_nir_mask_polygons,
+    fetch_nir_wind_field,
+    fetch_par_disturbances,
+)
 
+def _detect_is_dark() -> bool:
+    try:
+        theme = getattr(getattr(st, "context", None), "theme", None)
+        if theme is not None:
+            t_type = str(getattr(theme, "type", "") or "").lower()
+            if t_type == "light":
+                return False
+            if t_type == "dark":
+                return True
+            bg = str(getattr(theme, "backgroundColor", "") or "").lstrip("#")
+            if len(bg) >= 6:
+                r, g, b = int(bg[0:2], 16), int(bg[2:4], 16), int(bg[4:6], 16)
+                return (0.299 * r + 0.587 * g + 0.114 * b) < 128
+    except Exception:
+        pass
+    return True
+
+def _get_map_theme(is_dark: bool):
+    """Returns synchronized tile style, cutout sea color, and tooltip styling."""
+    if is_dark:
+        return (
+            list((14, 17, 23, 248)),
+            list((56, 189, 248, 95)),
+            {"backgroundColor": "#111827", "color": "white"},
+        )
+    return (
+        list((212, 218, 220, 252)),
+        list((14, 116, 144, 140)),
+        {"backgroundColor": "#ffffff", "color": "#0f172a", "border": "1px solid #cbd5e1"},
+    )
 
 def _wind_color(speed_kmh: float) -> list[int]:
     if speed_kmh < 12.0:
-        return [16, 185, 129, 220]
+        return list((16, 185, 129, 220))
     if speed_kmh < 22.0:
-        return [59, 130, 246, 230]
+        return list((59, 130, 246, 230))
     if speed_kmh < 35.0:
-        return [245, 158, 11, 240]
-    return [239, 68, 68, 250]
+        return list((245, 158, 11, 240))
+    return list((239, 68, 68, 250))
 
-
-def _base_tile_layer(layer_id: str) -> pdk.Layer:
-    """Renders crisp dark basemap tiles directly via Carto raster XYZ tiles (no API key needed)."""
-    tile_url = "".join(["https://", "a.basemaps.", "cartocdn.com", "/dark_all/{z}/{x}/{y}.png"])
+def _base_tile_layer(layer_id: str, is_dark: bool) -> pdk.Layer:
+    """Renders Carto dark_all or light_all XYZ tiles matching the active map theme."""
+    style_slug = "dark_all" if is_dark else "light_all"
+    tile_url = "".join(["https://", "a.basemaps.", "cartocdn.com", f"/{style_slug}/{{z}}/{{x}}/{{y}}.png"])
     return pdk.Layer(
         "TileLayer",
         id=layer_id,
@@ -26,17 +61,20 @@ def _base_tile_layer(layer_id: str) -> pdk.Layer:
         tile_size=256,
     )
 
-
 def render_regional_wind_and_par_page() -> None:
-    """Renders NIR (Negros + Siquijor) wind flow map alongside the upper-right Philippines + PAR tracker."""
+    """Renders isolated NIR (Negros + Siquijor) wind flow map alongside centered Philippines + PAR tracker."""
     st.title("🌀 Negros Island Region Wind Flow & PAR Cyclone Monitor")
+    is_dark = _detect_is_dark()
+    mask_fill, mask_border, tooltip_style = _get_map_theme(is_dark)
+
     st.caption("Real-time regional wind vectors across Negros Occidental, Negros Oriental, and Siquijor with Philippine Area of Responsibility (PAR) disturbance tracking.")
 
     with st.spinner("Loading regional wind vectors and scanning Philippine Area of Responsibility (PAR)..."):
         wind_df = fetch_nir_wind_field()
         disturbances = fetch_par_disturbances()
+        nir_mask = fetch_nir_mask_polygons()
 
-    col_main, col_right = st.columns([2.3, 1.0], gap="medium")
+    col_main, col_right = st.columns(list((2.3, 1.0)), gap="medium")
 
     with col_main:
         st.subheader("🌬️ Negros Island Region & Siquijor Live Wind Flow")
@@ -60,6 +98,21 @@ def render_regional_wind_and_par_page() -> None:
                     "path": [[r["wing1_lon"], r["wing1_lat"]], [r["end_lon"], r["end_lat"]], [r["wing2_lon"], r["wing2_lat"]]],
                 })
 
+            nir_layers = [_base_tile_layer("nir-tiles", is_dark)]
+
+            if nir_mask:
+                mask_layer = pdk.Layer(
+                    "PolygonLayer",
+                    data=[{"polygon": nir_mask}],
+                    get_polygon="polygon",
+                    get_fill_color=mask_fill,
+                    stroked=True,
+                    get_line_color=mask_border,
+                    line_width_min_pixels=1,
+                    pickable=False,
+                )
+                nir_layers.append(mask_layer)
+
             vector_layer = pdk.Layer(
                 "PathLayer",
                 data=paths,
@@ -75,24 +128,25 @@ def render_regional_wind_and_par_page() -> None:
                 data=wind_df,
                 get_position=["lon", "lat"],
                 get_fill_color="color",
-                get_radius=2200,
+                get_radius=2400,
                 pickable=True,
             )
+            nir_layers.extend([station_layer, vector_layer])
 
-            nir_view = pdk.ViewState(latitude=9.88, longitude=123.08, zoom=8.0, pitch=0)
+            nir_view = pdk.ViewState(latitude=9.95, longitude=123.05, zoom=7.4, pitch=0)
             nir_deck = pdk.Deck(
-                layers=[_base_tile_layer("nir-tiles"), station_layer, vector_layer],
+                layers=nir_layers,
                 initial_view_state=nir_view,
                 map_provider=None,
                 map_style=None,
                 tooltip={
                     "html": "<b>{name}</b><br/>Wind: {wind_speed} km/h ({compass} / {wind_deg}°)<br/>Temp: {temp} °C",
-                    "style": {"backgroundColor": "#111827", "color": "white"},
+                    "style": tooltip_style,
                 },
             )
             st.pydeck_chart(nir_deck, width="stretch", height=580)
 
-            m1, m2, m3 = st.columns([1.0, 1.85, 1.9])
+            m1, m2, m3 = st.columns(list((0.85, 1.6, 2.0)))
             avg_wind = round(float(wind_df["wind_speed"].mean()), 1)
             max_row = wind_df.loc[wind_df["wind_speed"].idxmax()]
             dominant_dir = wind_df["compass"].mode().iloc[0]
@@ -113,7 +167,7 @@ def render_regional_wind_and_par_page() -> None:
             "PathLayer",
             data=par_df,
             get_path="path",
-            get_color=[56, 189, 248, 230],
+            get_color=list((2, 132, 199, 235)) if not is_dark else list((56, 189, 248, 230)),
             width_scale=20,
             width_min_pixels=2,
             pickable=True,
@@ -130,12 +184,12 @@ def render_regional_wind_and_par_page() -> None:
             "ScatterplotLayer",
             data=nir_marker_df,
             get_position=["lon", "lat"],
-            get_fill_color=[16, 185, 129, 230],
+            get_fill_color=list((16, 185, 129, 230)),
             get_radius=45000,
             pickable=True,
         )
 
-        layers = [_base_tile_layer("ph-tiles"), par_layer, nir_pin_layer]
+        layers = [_base_tile_layer("ph-tiles", is_dark), par_layer, nir_pin_layer]
 
         if disturbances:
             dist_df = pd.DataFrame(disturbances)
@@ -146,13 +200,13 @@ def render_regional_wind_and_par_page() -> None:
                 get_fill_color="color",
                 get_radius=120000,
                 stroked=True,
-                get_line_color=[255, 255, 255, 255],
+                get_line_color=list((255, 255, 255, 255)),
                 line_width_min_pixels=2,
                 pickable=True,
             )
             layers.append(cyclone_layer)
 
-        ph_view = pdk.ViewState(latitude=13.5, longitude=124.5, zoom=3.6, pitch=0)
+        ph_view = pdk.ViewState(latitude=15.0, longitude=125.0, zoom=3.1, pitch=0)
         ph_deck = pdk.Deck(
             layers=layers,
             initial_view_state=ph_view,
@@ -160,7 +214,7 @@ def render_regional_wind_and_par_page() -> None:
             map_style=None,
             tooltip={
                 "html": "<b>{name}</b><br/>{category}<br/>{status}",
-                "style": {"backgroundColor": "#111827", "color": "white"},
+                "style": tooltip_style,
             },
         )
         st.pydeck_chart(ph_deck, width="stretch", height=340)
