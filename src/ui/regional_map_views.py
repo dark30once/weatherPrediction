@@ -103,7 +103,12 @@ def render_regional_wind_and_par_page() -> None:
     with col_right:
         st.subheader("🇵🇭 Philippines & PAR Tracker")
 
-        par_df = pd.DataFrame([{"name": "Philippine Area of Responsibility (PAR)", "path": PAR_POLYGON}])
+        par_df = pd.DataFrame([{
+            "name": "Philippine Area of Responsibility (PAR)",
+            "category": "PAGASA Monitoring Domain",
+            "status": "5°N–25°N, 115°E–135°E",
+            "path": PAR_POLYGON,
+        }])
         par_layer = pdk.Layer(
             "PathLayer",
             data=par_df,
@@ -114,7 +119,13 @@ def render_regional_wind_and_par_page() -> None:
             pickable=True,
         )
 
-        nir_marker_df = pd.DataFrame([{"name": "Negros Island Region (NIR)", "lat": 9.88, "lon": 123.08}])
+        nir_marker_df = pd.DataFrame([{
+            "name": "Negros Island Region (NIR)",
+            "category": "58 Monitored Municipalities",
+            "status": "Active Regional Forecast Zone",
+            "lat": 9.88,
+            "lon": 123.08,
+        }])
         nir_pin_layer = pdk.Layer(
             "ScatterplotLayer",
             data=nir_marker_df,

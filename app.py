@@ -71,8 +71,8 @@ def page_ml_process() -> None:
 
 # --- Multi-Page Navigation ---
 nav = st.navigation([
-    st.Page(page_forecast_dashboard, title="Live Forecast & Evaluation", icon="🌦️", default=True),
-    st.Page(page_regional_map, title="NIR Wind & PAR Tracker", icon="🌀"),
+    st.Page(page_regional_map, title="NIR Wind & PAR Tracker", icon="🌀", default=True),
+    st.Page(page_forecast_dashboard, title="Live Forecast & Evaluation", icon="🌦️"),
     st.Page(page_ml_process, title="ML Pipeline & Retrain Monitor", icon="🧠"),
 ])
 nav.run()

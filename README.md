@@ -28,8 +28,10 @@ By utilizing a **Direct Forecasting** strategy, the system trains 24 independent
 ## Release History
 
 ### **v2.2** — NIR Regional Wind Flow Map, PAR Cyclone/LPA Tracker & Dual-Axis Zero Lock
-*   Added the **🌀 NIR Wind & PAR Tracker** page (`src/ui/regional_map_views.py` + `src/regional_map_data.py`) featuring a PyDeck wind vector map across Negros Occidental, Negros Oriental, and Siquijor paired with an upper-right Philippines + Philippine Area of Responsibility (PAR) inset map detecting active Tropical Cyclones and Low Pressure Areas (`<1006 hPa`).
+*   Set **🌀 NIR Wind & PAR Tracker** (`src/ui/regional_map_views.py` + `src/regional_map_data.py`) as the default landing page featuring a PyDeck wind vector map across Negros Occidental, Negros Oriental, and Siquijor paired with an upper-right Philippines + Philippine Area of Responsibility (PAR) inset map detecting active Tropical Cyclones and Low Pressure Areas (`<1006 hPa`).
 *   Locked dual Y-axis `0` baseline alignment on the **Rain Probability & Intensity** chart (`src/ui/evaluation_views.py`) by binding interactive zoom/pan strictly to the X-axis (`encodings=["x"]`) with `nice=False` scales.
+
+*   Populated `category` and `status` metadata on PAR boundary and NIR marker tooltips (`src/ui/regional_map_views.py`).
 
 ### **v2.1** — Thermodynamic Feature Engineering, Regularized Rain Classifier & Compass Wind UI
 *   Upgraded model version to **`v2.1`** and replaced redundant 1-hour lags with high-signal thermodynamic and synoptic features: **Magnus-formula Dew Point Spread (`dew_point_spread`)** and **3-hour / 24-hour Barometric Pressure Deltas (`pressure_delta_3h`, `pressure_delta_24h`)** across `src/data_engine.py`, `src/config.py`, and `main.py`.
