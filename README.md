@@ -1,4 +1,4 @@
-# Multi-Model Tropical Weather Forecasting Engine (v2.1)
+# Multi-Model Tropical Weather Forecasting Engine (v2.2)
 
 A modular, multi-target machine learning pipeline built to provide high-resolution, short-term **Temperature** and **Chance of Rain** forecasts for tropical microclimates across the Negros Island Region (NIR).
 
@@ -8,8 +8,9 @@ By utilizing a **Direct Forecasting** strategy, the system trains 24 independent
 
 ## Core Features
 
-*   **Multi-Page Read-Only Interactive Streamlit Dashboard (`app.py` + `src/ui/`):** Uses `st.navigation` and `st.Page` with a shared municipality selector (`sidebar.py`) across two focused pages:
+*   **Multi-Page Read-Only Interactive Streamlit Dashboard (`app.py` + `src/ui/`):** Uses `st.navigation` and `st.Page` with a shared municipality selector (`sidebar.py`) across three focused pages:
     *   **🌦️ Live Forecast & Evaluation (`forecast_views.py`, `evaluation_views.py`):** Displays live station conditions (Open-Meteo, MET Norway, and PAGASA AWS ground rainfall), renders the latest 12-hour forecast batch without writing duplicate rows on refresh, and evaluates real-world Temperature and Rain accuracy.
+    *   **🌀 NIR Wind & PAR Tracker (`regional_map_views.py`, `regional_map_data.py`):** Displays an interactive PyDeck regional wind vector map across all 58 municipalities in Negros Occidental, Negros Oriental, and Siquijor alongside an upper-right Philippines + Philippine Area of Responsibility (PAR) map tracking live Tropical Cyclones (GDACS) and Low Pressure Areas (`<1006 hPa`).
     *   **🧠 ML Pipeline & Retrain Monitor (`ml_process_views.py`):** Inspects town-specific weekly rolling-window retrain runs (`RETRAIN_LOGS`), held-out validation `MAE` & `Brier Score` drift trends, 90-day wet-hour base rates, and `+1h` vs. `+12h` atmospheric feature importance weights.
 *   **Weekly 90-Day Rolling-Window Retraining (`v2.1` / `--retrain`):** Automatically refreshes the 90-day training window and recompiles all 1,392 models (`24` models × `58` municipalities) on a weekly schedule, logging held-out validation metrics, sample counts, and feature importances to Google Sheets (`RETRAIN_LOGS`) and `outputs/retrain_history.csv`.
 *   **Dual Predicted vs. Actual Accuracy Evaluation:**
@@ -25,6 +26,10 @@ By utilizing a **Direct Forecasting** strategy, the system trains 24 independent
 ---
 
 ## Release History
+
+### **v2.2** — NIR Regional Wind Flow Map, PAR Cyclone/LPA Tracker & Dual-Axis Zero Lock
+*   Added the **🌀 NIR Wind & PAR Tracker** page (`src/ui/regional_map_views.py` + `src/regional_map_data.py`) featuring a PyDeck wind vector map across Negros Occidental, Negros Oriental, and Siquijor paired with an upper-right Philippines + Philippine Area of Responsibility (PAR) inset map detecting active Tropical Cyclones and Low Pressure Areas (`<1006 hPa`).
+*   Locked dual Y-axis `0` baseline alignment on the **Rain Probability & Intensity** chart (`src/ui/evaluation_views.py`) by binding interactive zoom/pan strictly to the X-axis (`encodings=["x"]`) with `nice=False` scales.
 
 ### **v2.1** — Thermodynamic Feature Engineering, Regularized Rain Classifier & Compass Wind UI
 *   Upgraded model version to **`v2.1`** and replaced redundant 1-hour lags with high-signal thermodynamic and synoptic features: **Magnus-formula Dew Point Spread (`dew_point_spread`)** and **3-hour / 24-hour Barometric Pressure Deltas (`pressure_delta_3h`, `pressure_delta_24h`)** across `src/data_engine.py`, `src/config.py`, and `main.py`.
@@ -77,18 +82,20 @@ weatherPrediction/
 │   ├── history_<town>.csv       # Isolated local forecast log files per municipality
 │   └── retrain_history.csv      # Local backup log of weekly rolling retrain runs
 ├── src/
-│   ├── ui/                      # Modular Streamlit UI components (v2.1)
+│   ├── ui/                      # Modular Streamlit UI components (v2.2)
 │   │   ├── __init__.py          # Makes src.ui a structural Python package
 │   │   ├── sidebar.py           # Shared municipality selector, coordinates, and status banner
 │   │   ├── forecast_views.py    # Live conditions metrics & 12-hour Temperature/Rain timeline tabs
 │   │   ├── evaluation_views.py  # ±45 min nearest-hour evaluation & PAGASA color-coded intensity chart
-│   │   └── ml_process_views.py  # Town-level ML architecture, weekly retrain drift & feature weights
+│   │   ├── ml_process_views.py  # Town-level ML architecture, weekly retrain drift & feature weights
+│   │   └── regional_map_views.py # NIR 58-town wind vector map & Philippines PAR cyclone/LPA tracker
 │   ├── __init__.py              # Makes src a structural Python package
 │   ├── config.py                # Feature matrices, MODEL_VERSION ("v2_0"), and path setups
 │   ├── data_engine.py           # 90-day real atmospheric data ingestion & caching
 │   ├── locations.json           # Clean geographical database for the 58 NIR municipalities
 │   ├── model_manager.py         # Training, validation evaluation, retrain logging & rain calibration
 │   ├── pagasa_aws.py            # Lightweight PAGASA AWS HTML scraper & nearest-station matcher
+│   ├── regional_map_data.py     # Batch 58-town wind field & PAR cyclone/LPA detection engine
 │   ├── sheets_db.py             # Deduplicated per-town & RETRAIN_LOGS Google Sheets/CSV persistence
 │   └── telemetry.py             # Multi-source live weather + observed precip + PAGASA fusion
 ├── app.py                       # Multi-page Streamlit entry point (st.navigation)
