@@ -114,12 +114,12 @@ def render_accuracy_evaluation(loc_logs: pd.DataFrame) -> None:
 
         # Left Axis Layer 1: Binary Rain Event shading (100% when > 0.1 mm)
         event_shading = base.mark_bar(color="#94a3b8", opacity=0.14, width=16).encode(
-            y=alt.Y("actual_rain_pct:Q", scale=alt.Scale(domain=[0, 100]), title="Rain Probability (%)")
+            y=alt.Y("actual_rain_pct:Q", scale=alt.Scale(domain=[0, 100], nice=False), title="Rain Probability (%)")
         )
 
         # Left Axis Layer 2: Predicted Rain Probability (%) curve
         prob_line = base.mark_line(point=True, color="#29b5e8", strokeWidth=2.5).encode(
-            y=alt.Y("avg_pred_rain:Q", scale=alt.Scale(domain=[0, 100])),
+            y=alt.Y("avg_pred_rain:Q", scale=alt.Scale(domain=[0, 100], nice=False)),
             tooltip=[
                 alt.Tooltip("obs_time:T", title="Time"),
                 alt.Tooltip("avg_pred_rain:Q", title="Avg Predicted Rain (%)", format=".1f"),
@@ -132,7 +132,7 @@ def render_accuracy_evaluation(loc_logs: pd.DataFrame) -> None:
         max_axis_mm = max(2.5, round(peak_rain_mm * 1.25, 1))
         right_y = alt.Y(
             "observed_precip_mm:Q",
-            scale=alt.Scale(domain=[0, max_axis_mm]),
+            scale=alt.Scale(domain=[0, max_axis_mm], nice=False),
             axis=alt.Axis(title="Observed Rainfall (mm/hr)", titleColor="#3b82f6", labelColor="#3b82f6")
         )
         bar_tooltips = [
@@ -161,11 +161,12 @@ def render_accuracy_evaluation(loc_logs: pd.DataFrame) -> None:
         left_layers = alt.layer(event_shading, prob_line)
         right_layers = alt.layer(light_bars, moderate_bars, heavy_bars, intense_bars)
 
+        zoom_x = alt.selection_interval(bind="scales", encodings=["x"])
         rain_eval_chart = (
             alt.layer(left_layers, right_layers)
             .resolve_scale(y="independent")
             .properties(height=340)
-            .interactive()
+            .add_params(zoom_x)
         )
         st.altair_chart(rain_eval_chart, width="stretch")
         st.caption(

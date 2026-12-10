@@ -6,6 +6,7 @@ from src.ui.sidebar import render_sidebar
 from src.ui.forecast_views import render_current_conditions, render_forecast_timeline
 from src.ui.evaluation_views import render_accuracy_evaluation
 from src.ui.ml_process_views import render_ml_process_page
+from src.ui.regional_map_views import render_regional_wind_and_par_page
 
 # --- Page Configuration (Must run once before st.navigation) ---
 st.set_page_config(page_title="NIR Weather Forecast Engine", page_icon="🌦️", layout="wide")
@@ -58,6 +59,10 @@ def page_forecast_dashboard() -> None:
         st.info("No forecast logs found yet. Wait for the next 3-hour cron cycle to populate Google Sheets.")
 
 
+def page_regional_map() -> None:
+    render_regional_wind_and_par_page()
+
+
 def page_ml_process() -> None:
     loc_key = st.session_state["target_location"]
     loc_title = st.session_state["selected_location_title"]
@@ -67,6 +72,7 @@ def page_ml_process() -> None:
 # --- Multi-Page Navigation ---
 nav = st.navigation([
     st.Page(page_forecast_dashboard, title="Live Forecast & Evaluation", icon="🌦️", default=True),
+    st.Page(page_regional_map, title="NIR Wind & PAR Tracker", icon="🌀"),
     st.Page(page_ml_process, title="ML Pipeline & Retrain Monitor", icon="🧠"),
 ])
 nav.run()
