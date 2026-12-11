@@ -64,19 +64,7 @@ def run_for_location(location: str, quiet: bool = False, force_retrain: bool = F
     live_data = fetch_live_telemetry(location)
 
     live_features_row = _build_live_features(live_data, historical_df)
-    
-    # live_features_row = pd.DataFrame([{
-    #     "temp": live_data["temp"],
-    #     "humidity": live_data["humidity"],
-    #     "pressure": live_data["pressure"],
-    #     "cloud_cover": live_data["cloud_cover"],
-    #     "wind": live_data["wind"],
-    #     "temp_lag_1": live_data["temp_lag_1"],
-    #     "humidity_lag_1": live_data["humidity_lag_1"],
-    #     "pressure_diff": live_data["pressure_diff"],
-    #     "hour": live_data["time"].hour,
-    #     "month": live_data["time"].month
-    # }])[FEATURES]
+
 
     source_label = live_data.get("source", "Unknown")
     actual_precip = round(float(live_data.get("precip", 0.0)), 2)
@@ -126,7 +114,7 @@ def run_for_location(location: str, quiet: bool = False, force_retrain: bool = F
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="NIR Weather Forecasting Engine CLI")
     parser.add_argument("--location", type=str, default=DEFAULT_LOCATION, help="Target municipality or city")
-    parser.add_argument("--all", action="store_true", help="Run and log forecasts for all 58 NIR municipalities")
+    parser.add_argument("--all", action="store_true", help=f"Run and log forecasts for all {len(LOCATION_REGISTRY)} NIR municipalities")
     parser.add_argument("--retrain", action="store_true", help="Refresh rolling 90-day data and retrain models")
     args = parser.parse_args()
 
@@ -140,7 +128,7 @@ if __name__ == "__main__":
             print(f"[{idx}/{len(all_locations)}] {loc.upper()} -> {status}")
             time.sleep(2.2)
 
-        print("Batch complete for all 58 NIR municipalities!")
+        print(f"Batch complete for all {len(all_locations)} NIR municipalities!")
     else:
         target_location = args.location.lower().replace(" ", "_")
         if target_location not in LOCATION_REGISTRY:

@@ -64,6 +64,20 @@ def _base_tile_layer(layer_id: str, is_dark: bool) -> pdk.Layer:
 def render_regional_wind_and_par_page() -> None:
     """Renders isolated NIR (Negros + Siquijor) wind flow map alongside centered Philippines + PAR tracker."""
     st.title("🌀 Negros Island Region Wind Flow & PAR Cyclone Monitor")
+    st.markdown(
+        """
+        <style>
+        div[data-testid="stMetricValue"] > div {
+            white-space: normal !important;
+            overflow-wrap: break-word !important;
+            word-break: break-word !important;
+            line-height: 1.2 !important;
+            font-size: clamp(1.1rem, 1.45vw, 1.45rem) !important;
+        }
+        </style>
+        """,
+        unsafe_allow_html=True,
+    )
     is_dark = _detect_is_dark()
     mask_fill, mask_border, tooltip_style = _get_map_theme(is_dark)
 
@@ -146,7 +160,7 @@ def render_regional_wind_and_par_page() -> None:
             )
             st.pydeck_chart(nir_deck, width="stretch", height=580)
 
-            m1, m2, m3 = st.columns(list((0.85, 1.6, 2.0)))
+            m1, m2, m3 = st.columns(list((1.0, 1.5, 1.95)))
             avg_wind = round(float(wind_df["wind_speed"].mean()), 1)
             max_row = wind_df.loc[wind_df["wind_speed"].idxmax()]
             dominant_dir = wind_df["compass"].mode().iloc[0]

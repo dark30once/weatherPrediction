@@ -4,7 +4,7 @@ from src.config import LOCATION_REGISTRY, DEFAULT_LOCATION
 def render_sidebar() -> tuple[str, str]:
     """Renders the sidebar municipality selector and returns (target_location_key, display_title)."""
     st.sidebar.header("📍 Target Profile Setup")
-    location_options = sorted([loc.replace("_", " ").title() for loc in LOCATION_REGISTRY.keys()])
+    location_options = sorted([loc.replace("_", " ").title() for loc, meta in LOCATION_REGISTRY.items() if not meta.get("map_only", False)])
 
     default_title = DEFAULT_LOCATION.replace("_", " ").title()
     default_index = location_options.index(default_title) if default_title in location_options else 0

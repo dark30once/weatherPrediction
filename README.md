@@ -10,9 +10,9 @@ By utilizing a **Direct Forecasting** strategy, the system trains 24 independent
 
 *   **Multi-Page Read-Only Interactive Streamlit Dashboard (`app.py` + `src/ui/`):** Uses `st.navigation` and `st.Page` with a shared municipality selector (`sidebar.py`) across three focused pages:
     *   **🌦️ Live Forecast & Evaluation (`forecast_views.py`, `evaluation_views.py`):** Displays live station conditions (Open-Meteo, MET Norway, and PAGASA AWS ground rainfall), renders the latest 12-hour forecast batch without writing duplicate rows on refresh, and evaluates real-world Temperature and Rain accuracy.
-    *   **🌀 NIR Wind & PAR Tracker (`regional_map_views.py`, `regional_map_data.py`):** Displays an interactive PyDeck regional wind vector map across all 58 municipalities in Negros Occidental, Negros Oriental, and Siquijor alongside an upper-right Philippines + Philippine Area of Responsibility (PAR) map tracking live Tropical Cyclones (GDACS) and Low Pressure Areas (`<1006 hPa`).
+    *   **🌀 NIR Wind & PAR Tracker (`regional_map_views.py`, `regional_map_data.py`):** Displays an interactive PyDeck regional wind vector map across all 62 municipalities in Negros Occidental, Negros Oriental, and Siquijor alongside an upper-right Philippines + Philippine Area of Responsibility (PAR) map tracking live Tropical Cyclones (GDACS) and Low Pressure Areas (`<1006 hPa`).
     *   **🧠 ML Pipeline & Retrain Monitor (`ml_process_views.py`):** Inspects town-specific weekly rolling-window retrain runs (`RETRAIN_LOGS`), held-out validation `MAE` & `Brier Score` drift trends, 90-day wet-hour base rates, and `+1h` vs. `+12h` atmospheric feature importance weights.
-*   **Weekly 90-Day Rolling-Window Retraining (`v2.1` / `--retrain`):** Automatically refreshes the 90-day training window and recompiles all 1,392 models (`24` models × `58` municipalities) on a weekly schedule, logging held-out validation metrics, sample counts, and feature importances to Google Sheets (`RETRAIN_LOGS`) and `outputs/retrain_history.csv`.
+*   **Weekly 90-Day Rolling-Window Retraining (`v2.1` / `--retrain`):** Automatically refreshes the 90-day training window and recompiles all 1,488 models (`24` models × `62` municipalities) on a weekly schedule, logging held-out validation metrics, sample counts, and feature importances to Google Sheets (`RETRAIN_LOGS`) and `outputs/retrain_history.csv`.
 *   **Dual Predicted vs. Actual Accuracy Evaluation:**
     *   **🌡️ Temperature Accuracy:** Aggregates overlapping multi-horizon forecasts (`+1h` to `+12h`) per observed timestamp (`±45 min` nearest-hour matching via `merge_asof`) to compute real-world **Mean Absolute Error (`± MAE °C`)** and plot smooth Predicted vs. Actual temperature curves.
     *   **🌧️ Rain Probability & PAGASA Intensity Evaluation:** Logs observed hourly precipitation (`actual_precip_mm` from Open-Meteo + PAGASA AWS) alongside every forecast batch and evaluates rain probability calibration using **Brier Score**, **Rain vs. Dry Hit Rate (%)**, **Peak Observed Rain (`mm/hr`)**, and a **dual-axis chart** pairing **Average Predicted Rain Probability (%)** (left axis) with **PAGASA Color-Coded Observed Rainfall Intensity (`mm/hr`)** bars (`🔵 Light 0.1–2.5`, `🟡 Moderate 2.5–7.5`, `🟠 Heavy 7.5–15.0`, `🔴 Intense/Torrential >15.0 mm/hr`) and binary rain-event shading (`> 0.1 mm`) on the right axis.
@@ -20,8 +20,8 @@ By utilizing a **Direct Forecasting** strategy, the system trains 24 independent
 *   **Regularized Rain Classifier & Physical Sanity Checks (`v2.1`):** Uses strongly regularized `RandomForestClassifier` models (`max_depth=5`, `min_samples_leaf=30`, `max_features="sqrt"`, `.predict_proba()`) trained without class-weight inflation, paired with clear-sky physical caps (`cloud_cover < 20%` and `0.0 mm/hr` PAGASA rainfall) and atomic `.joblib` file recovery.
 *   **Deduplicated Per-Municipality Google Sheets & CSV Storage (`src/sheets_db.py`):** Automatically creates and upgrades dedicated municipality tabs (`SIBULAN`, `DAUIN`, `SAN_JUAN`, etc.) plus the global `RETRAIN_LOGS` tab inside `NIR_Weather_Logs` via `gspread` with built-in duplicate-batch guards and schema-safe CSV fallbacks (`outputs/history_<town>.csv`).
 *   **10-Feature Thermodynamic & Pressure-Delta Physics Engine (`v2.1`):** Evaluates temperature, relative humidity, surface pressure, cloud cover, wind speed, **Magnus-formula dew point spread (`dew_point_spread`)**, and **multi-hour barometric pressure tendencies (`pressure_delta_3h`, `pressure_delta_24h`)** alongside diurnal/seasonal signals (`hour`, `month`) to detect near-surface saturation and filter twice-daily tropical pressure tides.
-*   **Negros Island Region Registry & Full-Region Batch Mode:** Covers all 58 municipalities and cities across Negros Oriental, Negros Occidental, and Siquijor with custom microclimate factors and `--all` / `--retrain` CLI batch support.
-*   **Automated Cloud Pipeline (`cron-job.org` + GitHub Actions):** Uses `workflow_dispatch` webhooks triggered every 3 hours (`cron-job.org`) with dynamic `actions/cache` keys to log all 58 NIR municipalities and execute weekly rolling retrains.
+*   **Negros Island Region Registry & Full-Region Batch Mode:** Covers all 62 municipalities and cities across Negros Oriental, Negros Occidental, and Siquijor with custom microclimate factors and `--all` / `--retrain` CLI batch support.
+*   **Automated Cloud Pipeline (`cron-job.org` + GitHub Actions):** Uses `workflow_dispatch` webhooks triggered every 3 hours (`cron-job.org`) with dynamic `actions/cache` keys to log all 62 NIR municipalities and execute weekly rolling retrains.
 
 ---
 
@@ -32,6 +32,7 @@ By utilizing a **Direct Forecasting** strategy, the system trains 24 independent
 *   Locked dual Y-axis `0` baseline alignment on the **Rain Probability & Intensity** chart (`src/ui/evaluation_views.py`) by binding interactive zoom/pan strictly to the X-axis (`encodings=["x"]`) with `nice=False` scales.
 
 *   Populated `category` and `status` metadata on PAR boundary and NIR marker tooltips (`src/ui/regional_map_views.py`).
+*   Added **Bais, Manjuyod, Mabinay, and Pamplona** to `src/locations.json` (`map_only: true` for background data collection while keeping the sidebar selector scoped to the 58 primary towns via `src/ui/sidebar.py`), made CLI batch counts dynamic (`main.py`), and added responsive text wrapping across regional wind metric cards (`src/ui/regional_map_views.py`).
 
 ### **v2.1** — Thermodynamic Feature Engineering, Regularized Rain Classifier & Compass Wind UI
 *   Upgraded model version to **`v2.1`** and replaced redundant 1-hour lags with high-signal thermodynamic and synoptic features: **Magnus-formula Dew Point Spread (`dew_point_spread`)** and **3-hour / 24-hour Barometric Pressure Deltas (`pressure_delta_3h`, `pressure_delta_24h`)** across `src/data_engine.py`, `src/config.py`, and `main.py`.
@@ -58,13 +59,13 @@ By utilizing a **Direct Forecasting** strategy, the system trains 24 independent
 
 ### **v1.0** — Production Read-Only Cloud Dashboard & 58-Town Automated Pipeline
 *   Launched read-only Streamlit Community Cloud viewer (`app.py`) reading the latest 12-hour forecast batch without creating duplicate rows on refresh.
-*   Automated 3-hour full-region logging across all 58 NIR municipalities via `cron-job.org` + GitHub Actions (`actions/cache@v5`), calibrated `v1_real` Random Forest models, PAGASA AWS ground-truth sensor fusion (`src/pagasa_aws.py`), and `±45 min` nearest-hour Temperature MAE evaluation.
+*   Automated 3-hour full-region logging across all 62 NIR municipalities via `cron-job.org` + GitHub Actions (`actions/cache@v5`), calibrated `v1_real` Random Forest models, PAGASA AWS ground-truth sensor fusion (`src/pagasa_aws.py`), and `±45 min` nearest-hour Temperature MAE evaluation.
 
 ---
 
 ## Production-Grade Machine Learning Architecture
 
-1. **Rolling 90-Day Atmospheric Data, Multi-Source Telemetry & PAGASA Ground Truth:** Ingests real 90-day historical hourly weather from Open-Meteo (refreshed weekly via `--retrain`) and pulls live station telemetry + observed precipitation (`actual_precip_mm`) from Open-Meteo, MET Norway (`api.met.no`), and PAGASA Automated Weather Stations (`src/pagasa_aws.py`) locked to `Asia/Manila` time across all 58 towns in Negros Oriental, Negros Occidental, and Siquijor.
+1. **Rolling 90-Day Atmospheric Data, Multi-Source Telemetry & PAGASA Ground Truth:** Ingests real 90-day historical hourly weather from Open-Meteo (refreshed weekly via `--retrain`) and pulls live station telemetry + observed precipitation (`actual_precip_mm`) from Open-Meteo, MET Norway (`api.met.no`), and PAGASA Automated Weather Stations (`src/pagasa_aws.py`) locked to `Asia/Manila` time across all 62 towns in Negros Oriental, Negros Occidental, and Siquijor.
 2. **Direct Multi-Horizon Calibrated ML Architecture (`v2.1`):** Runs 24 independent look-ahead models per town (`12` `RandomForestRegressor` temperature models and `12` balanced `RandomForestClassifier` rain probability models) using real historical lag features (`temp_lag_1`, `humidity_lag_1`, `pressure_diff`), clear-sky physical sanity checks, atomic `.joblib` persistence, and held-out validation logging (`RETRAIN_LOGS`).
 3. **Multi-Page Read-Only Cloud Dashboard (`v2.1`):** Features a Streamlit Community Cloud web UI (`app.py` + `src/ui/`) with `st.navigation` and a shared municipality selector across two pages: **Live Forecast & Evaluation** (real-time conditions, 12-hour forecast batch, Temperature `MAE`, and PAGASA color-coded Rain Calibration) and **ML Pipeline & Retrain Monitor** (town-level weekly retrain history, validation error drift, and feature importance charts).
 4. **Deduplicated Per-Town Cloud Persistence & Full-Region Webhook Automation:** Structured into a clean `src/` Python package with single-city, `--all`, and `--retrain` CLI modes (`main.py`), isolated per-municipality Google Sheet tabs + `RETRAIN_LOGS` (`src/sheets_db.py`), and scheduled 3-hour cloud logging + weekly rolling retraining via GitHub Actions + `cron-job.org`.
@@ -94,7 +95,7 @@ weatherPrediction/
 │   ├── __init__.py              # Makes src a structural Python package
 │   ├── config.py                # Feature matrices, MODEL_VERSION ("v2_0"), and path setups
 │   ├── data_engine.py           # 90-day real atmospheric data ingestion & caching
-│   ├── locations.json           # Clean geographical database for the 58 NIR municipalities
+│   ├── locations.json           # Clean geographical database for the 62 NIR municipalities
 │   ├── model_manager.py         # Training, validation evaluation, retrain logging & rain calibration
 │   ├── pagasa_aws.py            # Lightweight PAGASA AWS HTML scraper & nearest-station matcher
 │   ├── regional_map_data.py     # Batch 58-town wind field & PAR cyclone/LPA detection engine
@@ -146,7 +147,7 @@ streamlit run app.py
 ```
 
 ### Option 2: Command Line Interface (CLI Mode)
-Execute `main.py` for a single municipality via `--location`, run all 58 NIR municipalities at once with `--all`, or force a fresh 90-day rolling-window retrain with `--retrain`:
+Execute `main.py` for a single municipality via `--location`, run all 62 NIR municipalities at once with `--all`, or force a fresh 90-day rolling-window retrain with `--retrain`:
 
 ```bash
 # Single town forecasts
@@ -155,7 +156,7 @@ python3 main.py --location Dauin
 python3 main.py --location Canlaon
 python3 main.py --location "San Juan"
 
-# Full-region batch forecast across all 58 NIR towns & cities
+# Full-region batch forecast across all 62 NIR towns & cities
 python3 main.py --all
 
 # Force 90-day rolling-window retrain & log validation metrics to RETRAIN_LOGS
@@ -164,7 +165,7 @@ python3 main.py --all --retrain
 ```
 
 ### Option 3: Automated Cloud Background Logging (`cron-job.org` + GitHub Actions)
-The included `.github/workflows/cron_logger.yml` workflow exposes a `workflow_dispatch` trigger invoked every 3 hours via `cron-job.org` to run `python3 main.py --all` across all 58 NIR municipalities (with weekly `--retrain` execution), appending deduplicated predictions, actual precipitation observations, and retrain diagnostics to Google Sheets using your `GCP_SERVICE_ACCOUNT_JSON` repository secret.
+The included `.github/workflows/cron_logger.yml` workflow exposes a `workflow_dispatch` trigger invoked every 3 hours via `cron-job.org` to run `python3 main.py --all` across all 62 NIR municipalities (with weekly `--retrain` execution), appending deduplicated predictions, actual precipitation observations, and retrain diagnostics to Google Sheets using your `GCP_SERVICE_ACCOUNT_JSON` repository secret.
 
 ---
 
