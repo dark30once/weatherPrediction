@@ -8,7 +8,7 @@ from src.config import LOCATION_REGISTRY, DEFAULT_LOCATION, FORECAST_HORIZON, FE
 from src.data_engine import generate_synthetic_data
 from src.model_manager import manage_models, predict_rain_probability
 from src.telemetry import fetch_live_telemetry
-from src.sheets_db import append_forecast_records
+from src.sheets_db import append_forecast_records, load_forecast_history
 
 def _build_live_features(live_data: dict, historical_df: pd.DataFrame) -> pd.DataFrame:
     """Builds a 1-row feature DataFrame matching all v2.1 training features."""
@@ -57,6 +57,48 @@ def _build_live_features(live_data: dict, historical_df: pd.DataFrame) -> pd.Dat
     }
     return pd.DataFrame([row])[FEATURES]
 
+def _compute_3h_bias(
+    location: str,
+    observed_temp: float,
+    observed_precip: float,
+    now_dt: datetime.datetime,
+) -> tuple[float, float, int]:
+    """Compares past 3h predictions against observed temp & rain to compute damped bias offsets."""
+    try:
+        hist_df = load_forecast_history(location)
+        if hist_df.empty or "target_time" not in hist_df.columns or "predicted_temp" not in hist_df.columns:
+            return 0.0, 0.0, 0
+
+        hist_df = hist_df.copy()
+        hist_df["target_dt"] = pd.to_datetime(hist_df["target_time"], errors="coerce")
+        hist_df["pred_t"] = pd.to_numeric(hist_df["predicted_temp"], errors="coerce")
+        hist_df["pred_r"] = pd.to_numeric(hist_df.get("predicted_rain_prob", np.nan), errors="coerce")
+        hist_df = hist_df.dropna(subset=["target_dt", "pred_t"])
+
+        window_start = now_dt - datetime.timedelta(hours=3, minutes=30)
+        window_end = now_dt + datetime.timedelta(minutes=30)
+        recent = hist_df[(hist_df["target_dt"] >= window_start) & (hist_df["target_dt"] <= window_end)]
+        if recent.empty:
+            return 0.0, 0.0, 0
+
+        # 1. Temperature bias (°C)
+        mean_pred_t = float(recent["pred_t"].mean())
+        clamped_err_t = float(np.clip(float(observed_temp) - mean_pred_t, -2.0, 2.0))
+        damped_temp_bias = round(0.35 * clamped_err_t, 3)
+
+        # 2. Rain probability bias (percentage points)
+        damped_rain_bias = 0.0
+        valid_rain = recent["pred_r"].dropna()
+        if not valid_rain.empty:
+            actual_rain_pct = 100.0 if float(observed_precip) > 0.0 else 0.0
+            mean_pred_r = float(valid_rain.mean())
+            clamped_err_r = float(np.clip(actual_rain_pct - mean_pred_r, -35.0, 35.0))
+            damped_rain_bias = round(0.30 * clamped_err_r, 2)
+
+        return damped_temp_bias, damped_rain_bias, int(len(recent))
+    except Exception:
+        return 0.0, 0.0, 0
+
 def run_for_location(location: str, quiet: bool = False, force_retrain: bool = False) -> str:
     """Trains/loads models, generates 12-hour forecast, and saves to that town's dedicated log."""
     historical_df = generate_synthetic_data(location, force_refresh=force_retrain)
@@ -69,6 +111,9 @@ def run_for_location(location: str, quiet: bool = False, force_retrain: bool = F
     source_label = live_data.get("source", "Unknown")
     actual_precip = round(float(live_data.get("precip", 0.0)), 2)
     execution_timestamp = datetime.datetime.now(ZoneInfo("Asia/Manila")).strftime("%Y-%m-%d %H:%M:%S")
+    damped_temp_bias, damped_rain_bias, matched_count = _compute_3h_bias(
+        location, float(live_data["temp"]), actual_precip, live_data["time"]
+    )
 
     if not quiet:
         print("\n=======================================================")
@@ -76,6 +121,8 @@ def run_for_location(location: str, quiet: bool = False, force_retrain: bool = F
         print(f"Data Source: {source_label}")
         print(f"Time:        {live_data['time'].strftime('%Y-%m-%d %I:%M %p')}")
         print(f"Conditions:  {live_data['temp']}°C | Humidity: {live_data['humidity']}% | Cloud Cover: {live_data['cloud_cover']}% | Precip: {actual_precip} mm")
+        if matched_count > 0:
+            print(f"3h Bias Adj: Temp {damped_temp_bias:+.2f}°C | Rain {damped_rain_bias:+.1f}% (damped from {matched_count} recent forecast(s))")
         print("-------------------------------------------------------")
         print(f"               {FORECAST_HORIZON}-HOUR FORECAST TIMELINE                ")
         print("-------------------------------------------------------")
@@ -83,13 +130,16 @@ def run_for_location(location: str, quiet: bool = False, force_retrain: bool = F
     export_records = []
     for h in range(1, FORECAST_HORIZON + 1):
         future_dt = live_data["time"] + datetime.timedelta(hours=h)
-        pred_temp = temp_models[h].predict(live_features_row).item()
-        pred_rain = predict_rain_probability(
+        raw_pred_temp = temp_models[h].predict(live_features_row).item()
+        decay = max(0.0, 1.0 - (h - 1) / 6.0)
+        pred_temp = raw_pred_temp + (damped_temp_bias * decay)
+        raw_pred_rain = predict_rain_probability(
             rain_models[h],
             live_features_row,
             horizon=h,
             pagasa_aws=live_data.get("pagasa_aws")
         )
+        pred_rain = float(np.clip(raw_pred_rain + (damped_rain_bias * decay), 0.0, 100.0))
 
         if not quiet:
             future_time_str = future_dt.strftime("%I:%M %p")
