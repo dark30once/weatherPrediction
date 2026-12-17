@@ -16,7 +16,16 @@ def _classify_pagasa_rain(mm_hr: float) -> str:
 
 def render_accuracy_evaluation(loc_logs: pd.DataFrame) -> None:
     """Evaluates past forecasts against nearest actual observations (±45 min) for Temp and Rain."""
-    st.subheader("🎯 Model Accuracy & Evaluation (Predicted vs. Actual)")
+    hdr_col, filter_col = st.columns(list((2.4, 1.3)))
+    with hdr_col:
+        st.subheader("🎯 Model Accuracy & Evaluation (Predicted vs. Actual)")
+    with filter_col:
+        window_choice = st.segmented_control(
+            "Evaluation Window",
+            options=["Last 24h", "Last 7d", "All Time"],
+            default="All Time",
+            label_visibility="collapsed",
+        )
 
     actuals = (
         loc_logs[["execution_time", "current_temp", "actual_precip_mm"]]
@@ -46,20 +55,48 @@ def render_accuracy_evaluation(loc_logs: pd.DataFrame) -> None:
         return
 
     eval_df["abs_error"] = (eval_df["predicted_temp"] - eval_df["actual_temp"]).abs()
-    overall_mae = eval_df["abs_error"].mean()
-
     eval_df["actual_rain_binary"] = (eval_df["observed_precip_mm"] > 0.1).astype(float)
     eval_df["actual_rain_pct"] = eval_df["actual_rain_binary"] * 100.0
     eval_df["pred_rain_frac"] = eval_df["predicted_rain_prob"] / 100.0
-    brier_score = ((eval_df["pred_rain_frac"] - eval_df["actual_rain_binary"]) ** 2).mean()
-    rain_hit_rate = (((eval_df["predicted_rain_prob"] >= 50.0).astype(float) == eval_df["actual_rain_binary"]).mean()) * 100.0
+
+    # All-time baselines for delta comparison
+    all_mae = float(eval_df["abs_error"].mean())
+    all_brier = float(((eval_df["pred_rain_frac"] - eval_df["actual_rain_binary"]) ** 2).mean())
+    all_hit_rate = float((((eval_df["predicted_rain_prob"] >= 50.0).astype(float) == eval_df["actual_rain_binary"]).mean()) * 100.0)
+
+    # Filter eval_df to selected window (fallback to full eval_df if recent window has no rows yet)
+    max_obs = eval_df["obs_time"].max()
+    if window_choice == "Last 24h":
+        filtered_df = eval_df[eval_df["obs_time"] >= (max_obs - pd.Timedelta(hours=24))]
+    elif window_choice == "Last 7d":
+        filtered_df = eval_df[eval_df["obs_time"] >= (max_obs - pd.Timedelta(days=7))]
+    else:
+        filtered_df = eval_df
+
+    if filtered_df.empty:
+        filtered_df = eval_df
+
+    eval_df = filtered_df
+    overall_mae = float(eval_df["abs_error"].mean())
+    brier_score = float(((eval_df["pred_rain_frac"] - eval_df["actual_rain_binary"]) ** 2).mean())
+    rain_hit_rate = float((((eval_df["predicted_rain_prob"] >= 50.0).astype(float) == eval_df["actual_rain_binary"]).mean()) * 100.0)
+
+    is_filtered = window_choice in ("Last 24h", "Last 7d")
+    mae_delta = f"{overall_mae - all_mae:+.2f} °C vs All" if is_filtered else None
+    brier_delta = f"{brier_score - all_brier:+.3f} vs All" if is_filtered else None
+    hit_delta = f"{rain_hit_rate - all_hit_rate:+.1f}% vs All" if is_filtered else None
 
     eval_tab1, eval_tab2 = st.tabs(["🌡️ Temperature Accuracy", "🌧️ Rain Probability & Intensity"])
 
     with eval_tab1:
         m1, m2 = st.columns(2)
         m1.metric("Evaluated Forecast Points", f"{len(eval_df)} hours")
-        m2.metric("Real-World Temperature MAE", f"± {round(overall_mae, 2)} °C")
+        m2.metric(
+            "Real-World Temperature MAE",
+            f"± {round(overall_mae, 2)} °C",
+            delta=mae_delta,
+            delta_color="inverse",
+        )
 
         temp_grouped = (
             eval_df.groupby("obs_time", as_index=False)

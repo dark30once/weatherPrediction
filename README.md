@@ -30,6 +30,8 @@ By utilizing a **Direct Forecasting** strategy, the system trains 24 independent
 ### **v2.3** — Damped 3-Hour Residual Bias-Correction Loop (Temperature & Rain)
 *   Added `_compute_3h_bias()` in `main.py` so every 3-hour cron run compares recent logged predictions (`[now - 3.5h, now + 0.5h]`) against live observed temperature and precipitation (`actual - predicted`), applying clamped, damped bias offsets (`0.35x` clamped to `±2.0 °C` for temperature; `0.30x` clamped to `±35%` for rain probability) decaying linearly across horizons `+1h` through `+6h`.
 
+*   Added a **`Last 24h | Last 7d | All Time`** evaluation window selector (`src/ui/evaluation_views.py`) with baseline delta comparisons (`MAE`, `Brier Score`, and `Hit Rate`) across both Temperature and Rain evaluation tabs.
+
 ### **v2.2** — NIR Regional Wind Flow Map, PAR Cyclone/LPA Tracker & Dual-Axis Zero Lock
 *   Set **🌀 NIR Wind & PAR Tracker** (`src/ui/regional_map_views.py` + `src/regional_map_data.py`) as the default landing page featuring a PyDeck wind vector map across Negros Occidental, Negros Oriental, and Siquijor paired with an upper-right Philippines + Philippine Area of Responsibility (PAR) inset map detecting active Tropical Cyclones and Low Pressure Areas (`<1006 hPa`).
 *   Locked dual Y-axis `0` baseline alignment on the **Rain Probability & Intensity** chart (`src/ui/evaluation_views.py`) by binding interactive zoom/pan strictly to the X-axis (`encodings=["x"]`) with `nice=False` scales.
