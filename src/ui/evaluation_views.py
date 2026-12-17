@@ -49,6 +49,7 @@ def render_accuracy_evaluation(loc_logs: pd.DataFrame) -> None:
     ).dropna(subset=["actual_temp"])
 
     eval_df = eval_df[(eval_df["obs_time"] - eval_df["execution_time"]).dt.total_seconds() >= 1800]
+    eval_df["obs_time"] = eval_df["obs_time"].dt.floor("h")
 
     if eval_df.empty:
         st.info("⏳ Waiting for target hours to pass so past predictions can be matched against new actual observations.")

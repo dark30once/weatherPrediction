@@ -32,6 +32,8 @@ By utilizing a **Direct Forecasting** strategy, the system trains 24 independent
 
 *   Added a **`Last 24h | Last 7d | All Time`** evaluation window selector (`src/ui/evaluation_views.py`) with baseline delta comparisons (`MAE`, `Brier Score`, and `Hit Rate`) across both Temperature and Rain evaluation tabs.
 
+*   Hardened hourly batch deduplication in `src/sheets_db.py` (`YYYY-MM-DD HH` key) and floored `obs_time` to exact hours in `src/ui/evaluation_views.py` to eliminate duplicate near-timestamp points and vertical chart zig-zags.
+
 ### **v2.2** — NIR Regional Wind Flow Map, PAR Cyclone/LPA Tracker & Dual-Axis Zero Lock
 *   Set **🌀 NIR Wind & PAR Tracker** (`src/ui/regional_map_views.py` + `src/regional_map_data.py`) as the default landing page featuring a PyDeck wind vector map across Negros Occidental, Negros Oriental, and Siquijor paired with an upper-right Philippines + Philippine Area of Responsibility (PAR) inset map detecting active Tropical Cyclones and Low Pressure Areas (`<1006 hPa`).
 *   Locked dual Y-axis `0` baseline alignment on the **Rain Probability & Intensity** chart (`src/ui/evaluation_views.py`) by binding interactive zoom/pan strictly to the X-axis (`encodings=["x"]`) with `nice=False` scales.

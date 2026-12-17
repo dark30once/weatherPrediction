@@ -134,10 +134,10 @@ def append_forecast_records(records: list[dict], location: str) -> str:
             return f"Local CSV only ({msg})"
         ws = _get_or_create_tab(sh, tab_name)
 
-        batch_exec_time = str(new_df["execution_time"].iloc[0])
-        existing_col_a = ws.col_values(1)[-24:]
-        if batch_exec_time in existing_col_a:
-            return f"Duplicate batch skipped for [{tab_name}]!"
+        batch_exec_hour = str(new_df["execution_time"].iloc[0])[:13]
+        existing_col_a = [str(v)[:13] for v in ws.col_values(1)[-60:]]
+        if batch_exec_hour in existing_col_a:
+            return f"Duplicate hourly batch skipped for [{tab_name}]!"
 
         rows = new_df[HEADERS].astype(str).values.tolist()
         ws.append_rows(rows, value_input_option="USER_ENTERED")
@@ -172,7 +172,13 @@ def load_forecast_history(location: str) -> pd.DataFrame:
             df["actual_precip_mm"] = pd.to_numeric(df["actual_precip_mm"], errors="coerce").fillna(0.0)
 
         if {"execution_time", "target_time"}.issubset(df.columns):
-            df = df.drop_duplicates(subset=["execution_time", "target_time"], keep="last").reset_index(drop=True)
+            df["_exec_hr"] = df["execution_time"].astype(str).str[:13]
+            df["_targ_hr"] = df["target_time"].astype(str).str[:13]
+            df = (
+                df.drop_duplicates(subset=["_exec_hr", "_targ_hr"], keep="last")
+                .drop(columns=["_exec_hr", "_targ_hr"])
+                .reset_index(drop=True)
+            )
 
     return df
 
