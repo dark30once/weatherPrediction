@@ -1,3 +1,4 @@
+import logging
 import json
 import os
 import altair as alt
@@ -10,6 +11,9 @@ try:
     from src.sheets_db import load_retrain_history
 except ImportError:
     load_retrain_history = None
+
+
+logger = logging.getLogger(__name__)
 
 
 def _extract_local_model_metadata(location: str) -> dict | None:
@@ -39,7 +43,8 @@ def _extract_local_model_metadata(location: str) -> dict | None:
             "temp_estimators": getattr(m_temp_1, "n_estimators", 80),
             "rain_estimators": getattr(m_rain_1, "n_estimators", 120),
         }
-    except Exception:
+    except Exception as exc:
+        logger.debug(\"Handled error in src/ui/ml_process_views.py: %s - %s\", type(exc).__name__, exc)
         return None
 
 
@@ -156,7 +161,8 @@ def render_ml_process_page(target_location: str, selected_title: str) -> None:
         try:
             parsed = json.loads(str(latest_run["feature_importances"]))
             imp_df = pd.DataFrame(parsed)
-        except Exception:
+        except Exception as exc:
+            logger.debug(\"Handled error in src/ui/ml_process_views.py: %s - %s\", type(exc).__name__, exc)
             imp_df = None
 
     if imp_df is None:

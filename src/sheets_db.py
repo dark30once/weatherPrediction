@@ -1,6 +1,9 @@
 import csv
 import json
+import logging
 import os
+
+logger = logging.getLogger(__name__)
 import gspread
 import pandas as pd
 from google.oauth2.service_account import Credentials
@@ -60,8 +63,8 @@ def _get_spreadsheet():
         import streamlit as st
         if "gcp_service_account" in st.secrets:
             creds_dict = dict(st.secrets["gcp_service_account"])
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.debug("Sheets lookup skipped: %s - %s", type(exc).__name__, exc)
 
     if creds_dict is None and os.environ.get("GCP_SERVICE_ACCOUNT_JSON"):
         creds_dict = json.loads(os.environ["GCP_SERVICE_ACCOUNT_JSON"])
@@ -159,8 +162,8 @@ def load_forecast_history(location: str) -> pd.DataFrame:
             data = ws.get_all_records()
             if data:
                 df = pd.DataFrame(data)
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.debug("Sheets lookup skipped: %s - %s", type(exc).__name__, exc)
 
     if df.empty and os.path.exists(local_csv_path):
         df = _read_local_csv(local_csv_path)
@@ -218,8 +221,8 @@ def load_retrain_history(location: str | None = None) -> pd.DataFrame:
             records = ws.get_all_records()
             if records:
                 df = pd.DataFrame(records)
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.debug("Sheets lookup skipped: %s - %s", type(exc).__name__, exc)
 
     if df.empty and os.path.exists(RETRAIN_LOCAL_CSV):
         df = pd.read_csv(RETRAIN_LOCAL_CSV)

@@ -1,3 +1,4 @@
+import logging
 import argparse
 import datetime
 import time
@@ -9,6 +10,9 @@ from src.data_engine import generate_synthetic_data
 from src.model_manager import manage_models, predict_rain_probability
 from src.telemetry import fetch_live_telemetry
 from src.sheets_db import append_forecast_records, load_forecast_history
+
+logger = logging.getLogger(__name__)
+
 
 def _build_live_features(live_data: dict, historical_df: pd.DataFrame) -> pd.DataFrame:
     """Builds a 1-row feature DataFrame matching all v2.1 training features."""
@@ -96,7 +100,8 @@ def _compute_3h_bias(
             damped_rain_bias = round(0.30 * clamped_err_r, 2)
 
         return damped_temp_bias, damped_rain_bias, int(len(recent))
-    except Exception:
+    except Exception as exc:
+        logger.warning(\"Handled error in main.py: %s - %s\", type(exc).__name__, exc)
         return 0.0, 0.0, 0
 
 def run_for_location(location: str, quiet: bool = False, force_retrain: bool = False) -> str:
@@ -188,3 +193,4 @@ if __name__ == "__main__":
         status = run_for_location(target_location, quiet=False, force_retrain=args.retrain)
         print(status)
         print("=======================================================")
+

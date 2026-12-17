@@ -1,3 +1,4 @@
+import logging
 import math
 import pandas as pd
 import requests
@@ -13,6 +14,9 @@ PAR_POLYGON = [
     [120.0, 21.0],
     [120.0, 25.0],
 ]
+
+
+logger = logging.getLogger(__name__)
 
 
 def _deg_to_compass(deg: float) -> str:
@@ -77,7 +81,8 @@ def fetch_nir_wind_field() -> pd.DataFrame:
                 "temp": round(temp, 1),
                 "precip": round(precip, 2),
             })
-    except Exception:
+    except Exception as exc:
+        logger.warning(\"Handled error in src/regional_map_data.py: %s - %s\", type(exc).__name__, exc)
         for idx, (lat, lon) in enumerate(zip(lats, lons)):
             deg, spd = 45.0, 12.0
             flow_rad = math.radians(225.0)
@@ -130,7 +135,8 @@ def fetch_par_disturbances() -> list[dict]:
                             "status": "Inside PAR" if in_par else "Approaching PAR",
                             "color": [239, 68, 68, 240],
                         })
-    except Exception:
+    except Exception as exc:
+        logger.warning(\"Handled error in src/regional_map_data.py: %s - %s\", type(exc).__name__, exc)
         pass
 
     try:
@@ -169,7 +175,8 @@ def fetch_par_disturbances() -> list[dict]:
                         "status": "Active Inside PAR",
                         "color": [245, 158, 11, 240],
                     })
-    except Exception:
+    except Exception as exc:
+        logger.warning(\"Handled error in src/regional_map_data.py: %s - %s\", type(exc).__name__, exc)
         pass
 
     return disturbances
@@ -186,7 +193,8 @@ def fetch_nir_mask_polygons() -> list[list[list[float]]]:
         try:
             with open(cache_file, "r", encoding="utf-8") as f:
                 return json.load(f)
-        except Exception:
+        except Exception as exc:
+            logger.warning(\"Handled error in src/regional_map_data.py: %s - %s\", type(exc).__name__, exc)
             pass
 
     # World outer ring (counter-clockwise)
@@ -222,7 +230,8 @@ def fetch_nir_mask_polygons() -> list[list[list[float]]]:
                                 # Keep main island & major islets (> 8 vertices)
                                 if len(poly[0]) >= 8:
                                     holes.append(poly[0])
-    except Exception:
+    except Exception as exc:
+        logger.warning(\"Handled error in src/regional_map_data.py: %s - %s\", type(exc).__name__, exc)
         pass
 
     if not holes:
@@ -233,7 +242,8 @@ def fetch_nir_mask_polygons() -> list[list[list[float]]]:
         os.makedirs("data", exist_ok=True)
         with open(cache_file, "w", encoding="utf-8") as f:
             json.dump(mask_poly, f)
-    except Exception:
+    except Exception as exc:
+        logger.warning(\"Handled error in src/regional_map_data.py: %s - %s\", type(exc).__name__, exc)
         pass
 
     return mask_poly

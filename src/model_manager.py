@@ -1,3 +1,4 @@
+import logging
 import json
 import os
 from datetime import datetime
@@ -8,6 +9,9 @@ import pandas as pd
 from sklearn.ensemble import RandomForestRegressor, RandomForestClassifier
 from src.config import FEATURES, MODEL_VERSION, get_model_prefixes
 from src.sheets_db import append_retrain_record
+
+
+logger = logging.getLogger(__name__)
 
 
 def _atomic_dump(model, filepath: str):
@@ -47,7 +51,8 @@ def manage_models(training_df: pd.DataFrame, max_hours: int, location: str, forc
         if os.path.exists(file_temp) and not force_retrain:
             try:
                 model_t = joblib.load(file_temp)
-            except Exception:
+            except Exception as exc:
+                logger.warning(\"Handled error in src/model_manager.py: %s - %s\", type(exc).__name__, exc)
                 os.remove(file_temp)
 
         if model_t is None:
@@ -61,7 +66,8 @@ def manage_models(training_df: pd.DataFrame, max_hours: int, location: str, forc
         if os.path.exists(file_rain) and not force_retrain:
             try:
                 model_r = joblib.load(file_rain)
-            except Exception:
+            except Exception as exc:
+                logger.warning(\"Handled error in src/model_manager.py: %s - %s\", type(exc).__name__, exc)
                 os.remove(file_rain)
 
         if model_r is None:
@@ -167,3 +173,4 @@ def predict_rain_probability(model, features_row: pd.DataFrame, horizon: int = 1
         raw_prob = min(raw_prob, 20.0)
 
     return float(np.clip(raw_prob, 0, 100))
+

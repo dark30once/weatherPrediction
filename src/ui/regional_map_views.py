@@ -1,3 +1,4 @@
+import logging
 import pandas as pd
 import pydeck as pdk
 import streamlit as st
@@ -7,6 +8,9 @@ from src.regional_map_data import (
     fetch_nir_wind_field,
     fetch_par_disturbances,
 )
+
+logger = logging.getLogger(__name__)
+
 
 def _detect_is_dark() -> bool:
     try:
@@ -21,7 +25,8 @@ def _detect_is_dark() -> bool:
             if len(bg) >= 6:
                 r, g, b = int(bg[0:2], 16), int(bg[2:4], 16), int(bg[4:6], 16)
                 return (0.299 * r + 0.587 * g + 0.114 * b) < 128
-    except Exception:
+    except Exception as exc:
+        logger.debug(\"Handled error in src/ui/regional_map_views.py: %s - %s\", type(exc).__name__, exc)
         pass
     return True
 
