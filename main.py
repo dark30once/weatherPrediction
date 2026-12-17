@@ -101,7 +101,7 @@ def _compute_3h_bias(
 
         return damped_temp_bias, damped_rain_bias, int(len(recent))
     except Exception as exc:
-        logger.warning(\"Handled error in main.py: %s - %s\", type(exc).__name__, exc)
+        logger.warning("Handled error in main.py: %s - %s", type(exc).__name__, exc)
         return 0.0, 0.0, 0
 
 def run_for_location(location: str, quiet: bool = False, force_retrain: bool = False) -> str:

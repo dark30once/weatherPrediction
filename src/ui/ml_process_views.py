@@ -44,7 +44,7 @@ def _extract_local_model_metadata(location: str) -> dict | None:
             "rain_estimators": getattr(m_rain_1, "n_estimators", 120),
         }
     except Exception as exc:
-        logger.debug(\"Handled error in src/ui/ml_process_views.py: %s - %s\", type(exc).__name__, exc)
+        logger.debug("Handled error in src/ui/ml_process_views.py: %s - %s", type(exc).__name__, exc)
         return None
 
 
@@ -162,7 +162,7 @@ def render_ml_process_page(target_location: str, selected_title: str) -> None:
             parsed = json.loads(str(latest_run["feature_importances"]))
             imp_df = pd.DataFrame(parsed)
         except Exception as exc:
-            logger.debug(\"Handled error in src/ui/ml_process_views.py: %s - %s\", type(exc).__name__, exc)
+            logger.debug("Handled error in src/ui/ml_process_views.py: %s - %s", type(exc).__name__, exc)
             imp_df = None
 
     if imp_df is None:

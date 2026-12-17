@@ -26,7 +26,7 @@ def _detect_is_dark() -> bool:
                 r, g, b = int(bg[0:2], 16), int(bg[2:4], 16), int(bg[4:6], 16)
                 return (0.299 * r + 0.587 * g + 0.114 * b) < 128
     except Exception as exc:
-        logger.debug(\"Handled error in src/ui/regional_map_views.py: %s - %s\", type(exc).__name__, exc)
+        logger.debug("Handled error in src/ui/regional_map_views.py: %s - %s", type(exc).__name__, exc)
         pass
     return True
 

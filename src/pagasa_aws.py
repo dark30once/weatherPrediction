@@ -67,12 +67,14 @@ def _is_recent(last_updated_str: str, max_age_hours: float = 2.5) -> bool:
     try:
         # Format example: "November 16, 2026, 11:30 am"
         cleaned = last_updated_str.strip()
+        if not cleaned or cleaned.lower() in {"last updated", "n/a", "-", "--"}:
+            return False
         dt = datetime.datetime.strptime(cleaned, "%B %d, %Y, %I:%M %p")
         now_mnl = datetime.datetime.now(ZoneInfo("Asia/Manila")).replace(tzinfo=None)
         age_hours = abs((now_mnl - dt).total_seconds()) / 3600.0
         return age_hours <= max_age_hours
     except Exception as exc:
-        logger.warning(\"Handled error in src/pagasa_aws.py: %s - %s\", type(exc).__name__, exc)
+        logger.warning("Handled error in src/pagasa_aws.py: %s - %s", type(exc).__name__, exc)
         return False
 
 def _fetch_pagasa_table() -> list[list[str]]:
@@ -98,7 +100,7 @@ def get_pagasa_ground_boost(lat: float, lon: float) -> dict | None:
     try:
         rows = _fetch_pagasa_table()
     except Exception as exc:
-        logger.warning(\"Handled error in src/pagasa_aws.py: %s - %s\", type(exc).__name__, exc)
+        logger.warning("Handled error in src/pagasa_aws.py: %s - %s", type(exc).__name__, exc)
         return None
 
     active_candidates = []

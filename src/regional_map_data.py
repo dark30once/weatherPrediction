@@ -82,7 +82,7 @@ def fetch_nir_wind_field() -> pd.DataFrame:
                 "precip": round(precip, 2),
             })
     except Exception as exc:
-        logger.warning(\"Handled error in src/regional_map_data.py: %s - %s\", type(exc).__name__, exc)
+        logger.warning("Handled error in src/regional_map_data.py: %s - %s", type(exc).__name__, exc)
         for idx, (lat, lon) in enumerate(zip(lats, lons)):
             deg, spd = 45.0, 12.0
             flow_rad = math.radians(225.0)
@@ -136,7 +136,7 @@ def fetch_par_disturbances() -> list[dict]:
                             "color": [239, 68, 68, 240],
                         })
     except Exception as exc:
-        logger.warning(\"Handled error in src/regional_map_data.py: %s - %s\", type(exc).__name__, exc)
+        logger.warning("Handled error in src/regional_map_data.py: %s - %s", type(exc).__name__, exc)
         pass
 
     try:
@@ -176,7 +176,7 @@ def fetch_par_disturbances() -> list[dict]:
                         "color": [245, 158, 11, 240],
                     })
     except Exception as exc:
-        logger.warning(\"Handled error in src/regional_map_data.py: %s - %s\", type(exc).__name__, exc)
+        logger.warning("Handled error in src/regional_map_data.py: %s - %s", type(exc).__name__, exc)
         pass
 
     return disturbances
@@ -194,7 +194,7 @@ def fetch_nir_mask_polygons() -> list[list[list[float]]]:
             with open(cache_file, "r", encoding="utf-8") as f:
                 return json.load(f)
         except Exception as exc:
-            logger.warning(\"Handled error in src/regional_map_data.py: %s - %s\", type(exc).__name__, exc)
+            logger.warning("Handled error in src/regional_map_data.py: %s - %s", type(exc).__name__, exc)
             pass
 
     # World outer ring (counter-clockwise)
@@ -231,7 +231,7 @@ def fetch_nir_mask_polygons() -> list[list[list[float]]]:
                                 if len(poly[0]) >= 8:
                                     holes.append(poly[0])
     except Exception as exc:
-        logger.warning(\"Handled error in src/regional_map_data.py: %s - %s\", type(exc).__name__, exc)
+        logger.warning("Handled error in src/regional_map_data.py: %s - %s", type(exc).__name__, exc)
         pass
 
     if not holes:
@@ -243,7 +243,7 @@ def fetch_nir_mask_polygons() -> list[list[list[float]]]:
         with open(cache_file, "w", encoding="utf-8") as f:
             json.dump(mask_poly, f)
     except Exception as exc:
-        logger.warning(\"Handled error in src/regional_map_data.py: %s - %s\", type(exc).__name__, exc)
+        logger.warning("Handled error in src/regional_map_data.py: %s - %s", type(exc).__name__, exc)
         pass
 
     return mask_poly

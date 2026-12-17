@@ -52,7 +52,7 @@ def manage_models(training_df: pd.DataFrame, max_hours: int, location: str, forc
             try:
                 model_t = joblib.load(file_temp)
             except Exception as exc:
-                logger.warning(\"Handled error in src/model_manager.py: %s - %s\", type(exc).__name__, exc)
+                logger.warning("Handled error in src/model_manager.py: %s - %s", type(exc).__name__, exc)
                 os.remove(file_temp)
 
         if model_t is None:
@@ -67,7 +67,7 @@ def manage_models(training_df: pd.DataFrame, max_hours: int, location: str, forc
             try:
                 model_r = joblib.load(file_rain)
             except Exception as exc:
-                logger.warning(\"Handled error in src/model_manager.py: %s - %s\", type(exc).__name__, exc)
+                logger.warning("Handled error in src/model_manager.py: %s - %s", type(exc).__name__, exc)
                 os.remove(file_rain)
 
         if model_r is None:
